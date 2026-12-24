@@ -69,7 +69,7 @@ export class Skel {
   }
   // Hand umfasst einen Griff: Griffpunkt G, Klingenrichtung b
   grip(k, G, b, pole, w) {
-    const L = this.limb[k], H = this.hand[k]; const fd = this.ik(k, G, pole).clone(); let bb = b.clone(), c = bb.dot(fd); const lim = .62; if (Math.abs(c) > lim) { const o = bb.clone().addScaledVector(fd, -c); if (o.lengthSq() < 1e-5) o.copy(pole).negate().addScaledVector(fd, pole.dot(fd)); o.normalize(); bb = o.multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(fd, Math.sign(c) * lim); }
+    const L = this.limb[k], H = this.hand[k], sa = w < 1 ? this.D[L.a].clone() : null, sb = w < 1 ? this.D[L.b].clone() : null; const fd = this.ik(k, G, pole).clone(); if (sa) { this.D[L.a].copy(sa); this.D[L.b].copy(sb); } let bb = b.clone(), c = bb.dot(fd); const lim = .62; if (Math.abs(c) > lim) { const o = bb.clone().addScaledVector(fd, -c); if (o.lengthSq() < 1e-5) o.copy(pole).negate().addScaledVector(fd, pole.dot(fd)); o.normalize(); bb = o.multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(fd, Math.sign(c) * lim); }
     const e = fd.clone().addScaledVector(bb, -fd.dot(bb)).normalize(), q = new Q().setFromRotationMatrix(_m.makeBasis(e, bb, new V().crossVectors(e, bb))).multiply(H.inv), hp = G.clone().sub(_v3.copy(H.grip).applyQuaternion(q));
     if (w >= 1) this.ik(k, hp, pole); else { this.lerpIK(k, hp, pole, w); } // Verdrehung halb auf den Unterarm verteilen
     const ax = this.P[L.c].clone().sub(this.P[L.b]).normalize(), rel = q.clone().multiply(_q.copy(this.D[L.b]).invert()), pr = _v.set(rel.x, rel.y, rel.z).dot(ax), tw = new Q(ax.x * pr, ax.y * pr, ax.z * pr, rel.w).normalize(); this.D[L.b].premultiply(new Q().slerp(tw, .5 * w)); if (w >= 1) this.D[L.c].copy(q); else this.D[L.c].slerp(q, w);
@@ -83,9 +83,9 @@ export class Skel {
     for (let i = 4; i <= 5; i++) { eul(_q, c[9] / 2, c[10] / 2, c[11] / 2); if (lo > 0) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - lo * .7).multiply(_q); else lq[i].copy(_q); }
     for (let i = 6; i < N; i++) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - Math.max(lo, i < 14 ? 1 - (i < 10 ? c[35] : c[34]) : 0));
     if (this.look) lq[5].multiply(_q.identity().slerp(this.lookQ, this.look)); lq[3].multiply(eul(_q, this.breath, 0, 0));
-    this.P[0].set(c[0] * S, c[1] * S, c[2] * S).add(this.rp[0]).addScaledVector(this.mh, this.hipY * lo); this.fk();
+    this.P[0].set(c[0] * S, c[1] * S, c[2] * S).add(this.rp[0]).addScaledVector(this.mh, this.hipY * lo); if (this.spin) this.P[0].y += .15 * S * (1 - Math.cos(this.spin * D2R)) / 2; this.fk();
     // Beine
-    for (const [i, k, s] of [[0, 'l', 1], [1, 'r', -1]]) { const f = feet[i], L = this.limb[k], tq = eul(new Q(), f.pitch || 0, f.yaw, 0), T = new V().copy(f.p); T.y += this.rp[L.c].y; if (f.pitch) T.y += Math.sin(Math.abs(f.pitch) * D2R) * .13 * S; if (lo < 1) { T.lerp(this.P[L.c], lo); const fq = this.D[L.c].clone(); this.ik(k, T, _v3.set(Math.sin(f.yaw * D2R) + s * .12, 0, Math.cos(f.yaw * D2R)).applyQuaternion(_q2.identity().slerp(this.D[0], .35)).normalize().clone()); this.D[L.c].copy(tq).slerp(fq, lo); this.D[L.c + 1].copy(this.D[L.c]); if (f.pitch > 0) this.D[L.c + 1].copy(eul(_q, 0, f.yaw, 0)); }
+    for (const [i, k, s] of [[0, 'l', 1], [1, 'r', -1]]) { const f = feet[i], L = this.limb[k], tq = eul(new Q(), f.pitch || 0, f.yaw, 0), T = new V().copy(f.p); T.y += this.rp[L.c].y; if (f.pitch) T.y += Math.sin(Math.abs(f.pitch) * D2R) * .13 * S; if (lo < 1) { T.lerp(this.P[L.c], lo); const fq = this.D[L.c].clone(); this.ik(k, T, _v3.set(Math.sin(f.yaw * D2R) + s * .12, 0, Math.cos(f.yaw * D2R)).applyQuaternion(_q2.identity().slerp(this.D[0], this.spin ? 0 : .35)).normalize().clone(), lo < .5 ? 1 : (1 - lo) * 2); this.D[L.c].copy(tq).slerp(fq, lo); this.D[L.c + 1].copy(this.D[L.c]); if (f.pitch > 0) this.D[L.c + 1].copy(eul(_q, 0, f.yaw, 0)); }
       if (lo > .5 && this.footLock) { const p = this.P[L.c], w = this.footLock(i, p, p.y - this.rp[L.c].y); if (w && (w.x || w.z)) { const fq = this.D[L.c].clone(), tq2 = this.D[L.c + 1].clone(), pl = this.P[L.b].clone().multiplyScalar(2).sub(this.P[L.a]).sub(p); if (pl.lengthSq() < 1e-4) pl.set(0, 0, 1); this.ik(k, w.clone().add(p), pl.normalize()); this.D[L.c].copy(fq); this.D[L.c + 1].copy(tq2); } }
       this.P[L.c + 1].copy(this.off[L.c + 1]).applyQuaternion(this.D[L.c]).add(this.P[L.c]); }
     // Arme
@@ -94,7 +94,8 @@ export class Skel {
     if (two > 0) { const g2 = G.clone().addScaledVector(b, -(o.sep ?? .22) * S); GL.lerp(g2, two); bL.lerp(b, two).normalize(); }
     for (const [k, si, T, s] of [['L', 6, GL, 1], ['R', 10, G, -1]]) { const w = s > 0 ? c[35] : c[34]; if (w <= 0) continue; // Schluesselbein geht mit
       const d0 = _v2.copy(this.off[si + 1]).applyQuaternion(this.D[si]).normalize().clone(), dt = T.clone().sub(this.P[si]).normalize(); this.D[si].premultiply(_q.identity().slerp(_q2.setFromUnitVectors(d0, dt), .22 * w)); for (let j = si + 1; j < si + 4; j++) { this.D[j].copy(this.D[PAR[j]]).multiply(lq[j]); this.P[j].copy(this.off[j]).applyQuaternion(this.D[PAR[j]]).add(this.P[PAR[j]]); }
-      const pole = new V(s * .75, -.8, -.45).applyQuaternion(_q.identity().slerp(chest, .6)); this.grip(k, T, s > 0 ? bL : b, pole.normalize(), w); }
+      const pole = new V(s * .75, -.8, -.45).applyQuaternion(_q.identity().slerp(chest, .6)).normalize(), dir = T.clone().sub(this.P[si + 1]).normalize(); pole.addScaledVector(dir, -pole.dot(dir)); const ps = this.ps ??= {}, pv = ps[k]; if (pole.lengthSq() > 1e-4) pole.normalize(); if (pv && this.dt) { pole.multiplyScalar(1 - Math.exp(-this.dt * 26)).addScaledVector(pv, Math.exp(-this.dt * 26)); pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-4) pole.copy(pv); pole.normalize(); } (ps[k] ??= new V()).copy(pole); // Ellbogen wandert statt zu springen
+      this.grip(k, T, s > 0 ? bL : b, pole, w); }
     // Waffe folgt der echten Handposition
     this.setW('R', b, this.wp, this.wq, c[34]); this.setW('L', bL, this.wpL, this.wqL, c[35]); this.write();
   }
