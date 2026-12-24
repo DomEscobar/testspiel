@@ -4,7 +4,7 @@ class Net {
   constructor(kind) { this.kind = kind; this.id = uid(); this.me = {}; this.peers = new Map(); this.out = []; this.seq = 0; this.seen = new Map(); this.onEvent = () => { }; this.onLeave = () => { }; this.last = 0; this.rate = 50; this.status = 'ok'; }
   set(p) { Object.assign(this.me, p); }
   event(...e) { this.out.push([++this.seq, ...e]); if (this.out.length > 14) this.out.shift(); this.last = 0; this.onEvent(this.id, e); }
-  tick(now) { if (now - this.last < this.rate) return; this.last = now; this.me.e = this.out; this.send(this.me); }
+  tick(now) { if (now - this.last < this.rate) return; this.last = now; this.me.h = now / 3000 | 0; /* Lebenszeichen, auch wenn sich nichts aendert */ this.me.e = this.out; this.send(this.me); }
   recv(id, d) {
     if (id === this.id || !d || typeof d !== 'object') return; const neu = !this.peers.has(id); if (neu && this.peers.size >= 3 && this.kind !== 'solo') { const j = [...this.peers.values()]; if (j.length >= 3) return; }
     this.peers.set(id, { d, t: performance.now() }); const ev = Array.isArray(d.e) ? d.e : [];

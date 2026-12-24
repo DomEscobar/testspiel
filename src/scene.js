@@ -9,9 +9,10 @@ export const A = { tex: {}, glb: {} };
 const TEX = ['wallpaper', 'carpet', 'concrete', 'metal', 'tile', 'ceiling'].flatMap(n => n === 'ceiling' ? [n, n + '_n'] : [n, n + '_n', n + '_r']).concat('blood', 'posters', 'noise');
 export const N_ASSETS = TEX.length + 7;
 export async function loadAssets(base, tick) {
-  const tl = new THREE.TextureLoader(), gl = new GLTFLoader();
+  const tl = new THREE.TextureLoader(), gl = new GLTFLoader(); gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'DL_img' }; }); // <img> statt fetch(blob:), das strenge CSPs sperren
+  const b64 = n => fetch(base + 'mdl/' + n + '.json').then(r => r.json()).then(d => gl.parseAsync(Uint8Array.from(atob(d.glb), c => c.charCodeAt(0)).buffer, '')); // Ausweich, wo .glb nicht ausgeliefert wird
   await Promise.all([...TEX.map(n => tl.loadAsync(base + 'tex/' + n + '.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (!/_/.test(n) && n !== 'noise') t.colorSpace = THREE.SRGBColorSpace; A.tex[n] = t; tick(); })),
-    ...['monster', 'hazmat', 'mould', 'arm', 'vending', 'cabinet', 'props'].map(n => gl.loadAsync(base + 'mdl/' + n + '.glb').then(g => { A.glb[n] = g; tick(); }))]);
+    ...['monster', 'hazmat', 'mould', 'arm', 'vending', 'cabinet', 'props'].map(n => gl.loadAsync(base + 'mdl/' + n + '.glb').catch(() => b64(n)).then(g => { A.glb[n] = g; tick(); }))]);
   for (const n of ['monster', 'mould', 'vending', 'cabinet', 'props']) A.glb[n].scene.traverse(o => { if (o.isMesh) prep(o.material, n === 'monster' ? { char: 1, spec: '1.1' } : n === 'mould' ? { char: 1, spec: '.5' } : { char: 1 }); });
   A.glb.props.scene.updateMatrixWorld(true);
 }
