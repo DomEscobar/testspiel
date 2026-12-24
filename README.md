@@ -47,3 +47,24 @@ Ein Spieler ist Host und rechnet die Monster. Geht er, übernimmt der nächste m
 - `tools/` baut Modelle, Texturen und Töne (Blender, Wavespeed); fertige Dateien liegen in `public/a`
 
 Zum Testen: `?net=local` verbindet Tabs im selben Browser, `?lv=2` startet auf einer Ebene, `?q=0` bis `2` wählt die Grafik.
+
+---
+
+# Glutfall
+
+Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen Morgrath, den elf Meter hohen Glutkönig. Nach dem Build liegt es unter `/glutfall/`.
+
+- Entwickeln: `npm run dev:glutfall` (Port 5199). `dev.html?a=boss&c=slam,leap` zeigt Bewegungen als Kontaktabzug.
+- Bauen und starten: `npm run build && npm start`, dann `http://localhost:8080/glutfall/`
+- Tests: `npm test` prüft Boss-KI, Phasen, Trefferregeln und Host-Wechsel ohne Browser.
+
+| Aktion | Tastatur, Maus | Controller |
+| --- | --- | --- |
+| Bewegen, Umsehen | WASD, Maus | Sticks |
+| Leichter / schwerer Angriff | Linksklick / Rechtsklick | RB / RT |
+| Rolle (unverwundbar) / Sprint | Leertaste / Shift | B tippen / halten |
+| Springen (über Feuerringe) | F | A |
+| Fähigkeit / Trinken | Q / R | LB / X |
+| Aufhelfen / Ziel erfassen | E halten / Tab | Y halten / R3 |
+
+Aufbau: `src/boss.js` ist das Gehirn des Bosses und läuft nur beim Raumöffner, `src/hero.js` die Helden, `src/clips.js` alle handgesetzten Bewegungen, `src/pose.js` und `src/actor.js` das Animationssystem (IK, Schrittautomatik, Mocap), `src/world.js`, `src/fx.js` und `src/post.js` das Bild, `src/audio.js` der Ton. Verlässt der Raumöffner den Kampf, übernimmt automatisch ein anderer Spieler.

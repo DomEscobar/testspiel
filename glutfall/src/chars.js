@@ -13,7 +13,7 @@ export function makeHero(A, i) {
 }
 export const BH = 11;
 export function makeBoss(A) {
-  const sc = clone(A.mdl.boss.scene); sc.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); const actor = new Actor(sc, BH, A.moc, { stance: BSTANCE, carry: { g: [-.5, .9, .1], b: [-.3, -.3, -.9], two: 0, al: 0, s: [6, 0, 0], hr: [0, 0, 0], n: [8, 0, 0], h: [0, 0, 0] }, step: { thr: .3, dur: .42, hgt: .16 }, walk: 1.0, run: 3.6, br: 1.1, solve: { sep: .3 } });
+  const sc = clone(A.mdl.boss.scene); sc.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); const actor = new Actor(sc, BH, A.moc, { stance: BSTANCE, carry: { g: [-.5, .9, .1], b: [-.3, -.3, -.9], two: 0, al: 0, s: [6, 0, 0], hr: [0, 0, 0], n: [8, 0, 0], h: [0, 0, 0] }, step: { thr: .3, dur: .42, hgt: .16 }, walk: 1.0, run: 3.6, br: 1.1, boss: 1, solve: { sep: .3 } });
   if (!once.has(A.moc)) { once.add(A.moc); alignMocap(A.moc, actor.sk); }
   const g = actor.sk.root, w = new THREE.Group(), m = clone(A.mdl.sword.scene); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } }); m.scale.setScalar(10.2); m.position.y = 3.05; const piv = new THREE.Group(); piv.rotation.y = Math.PI / 2; piv.add(m); w.add(piv); g.add(w); w.userData = { tip: 8.05, base: 2 };
   return { group: g, actor, sword: w, update(dt, vel) { actor.update(dt, vel); w.position.copy(actor.sk.wp); w.quaternion.copy(actor.sk.wq); } };

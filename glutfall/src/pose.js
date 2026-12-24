@@ -28,6 +28,8 @@ export function sample(c, t, out) {
   const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt, A = c.T[i], B = c.T[i + 1]; for (let j = 0; j < CN; j++) out[j] = a.v[j] === b.v[j] && !A[j] && !B[j] ? a.v[j] : herm(a.v[j], b.v[j], A[j], B[j], dt, u);
   const e = u * u * (3 - 2 * u); // Griffpunkt auf Bogen statt Sehne
   for (const o of [12, 18]) { let ra = 0, rb = 0, r = 0; for (let j = 0; j < 3; j++) { ra += (a.v[o + j] - _c[j]) ** 2; rb += (b.v[o + j] - _c[j]) ** 2; r += (out[o + j] - _c[j]) ** 2; } ra = Math.sqrt(ra); rb = Math.sqrt(rb); r = Math.sqrt(r) || 1; const w = Math.max(r, (ra + (rb - ra) * e) * .96) / r; for (let j = 0; j < 3; j++) out[o + j] = _c[j] + (out[o + j] - _c[j]) * w; }
+  // Klinge schwenkt bei grossen Winkeln gleichmaessig statt durch die Mitte zu schnappen
+  for (const o of [15, 21]) { const A3 = a.v, B3 = b.v, la = Math.hypot(A3[o], A3[o + 1], A3[o + 2]) || 1, lb = Math.hypot(B3[o], B3[o + 1], B3[o + 2]) || 1, d = (A3[o] * B3[o] + A3[o + 1] * B3[o + 1] + A3[o + 2] * B3[o + 2]) / la / lb; if (d > -.1 || d < -.9995) continue; const th = Math.acos(d), sn = Math.sin(th), ka = Math.sin((1 - e) * th) / sn / la, kb = Math.sin(e * th) / sn / lb; for (let j = 0; j < 3; j++) out[o + j] = A3[o + j] * ka + B3[o + j] * kb; }
   return out;
 }
 export function rootAt(c, t, o = [0, 0]) { const K = c.K; if (t <= K[0].t) { o[0] = K[0].m[0]; o[1] = K[0].m[1]; return o; } if (t >= K.at(-1).t) { o[0] = K.at(-1).m[0]; o[1] = K.at(-1).m[1]; return o; } const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt; for (let j = 0; j < 2; j++) o[j] = a.m[j] === b.m[j] ? a.m[j] : herm(a.m[j], b.m[j], c.T[i][CN + j], c.T[i + 1][CN + j], dt, u); return o; }
@@ -76,14 +78,16 @@ export class Skel {
   oa = new Q(); ob = new Q();
   /* c Steuerwerte · mo {q,h}|null Mocap-Pose · feet [{p:V,yaw,pitch}] Modellraum · o {sep Griffabstand, dual, armPose} */
   solve(c, feet, o = {}) {
-    const S = this.sc, lo = c[33], lq = this.lq, mq = this.mq; eul(_q, c[3], c[4], c[5]); lq[0].copy(_q).slerp(mq[0], lo); if (lo > 0) lq[0].multiply(eul(_q2, c[3] * lo, c[4] * lo, c[5] * lo));
+    const S = this.sc, lo = c[33], lq = this.lq, mq = this.mq; eul(_q, c[3], c[4], c[5]); lq[0].copy(_q).slerp(mq[0], lo); if (lo > 0) lq[0].multiply(eul(_q2, c[3] * lo, c[4] * lo, c[5] * lo)); if (this.spin) lq[0].premultiply(eul(_q2, this.spin, 0, 0));
     for (let i = 1; i <= 3; i++) { eul(_q, c[6] / 3, c[7] / 3, c[8] / 3); if (lo > 0) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - lo).multiply(_q); else lq[i].copy(_q); }
     for (let i = 4; i <= 5; i++) { eul(_q, c[9] / 2, c[10] / 2, c[11] / 2); if (lo > 0) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - lo * .7).multiply(_q); else lq[i].copy(_q); }
     for (let i = 6; i < N; i++) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - Math.max(lo, i < 14 ? 1 - (i < 10 ? c[35] : c[34]) : 0));
     if (this.look) lq[5].multiply(_q.identity().slerp(this.lookQ, this.look)); lq[3].multiply(eul(_q, this.breath, 0, 0));
     this.P[0].set(c[0] * S, c[1] * S, c[2] * S).add(this.rp[0]).addScaledVector(this.mh, this.hipY * lo); this.fk();
     // Beine
-    for (const [i, k, s] of [[0, 'l', 1], [1, 'r', -1]]) { const f = feet[i], L = this.limb[k], tq = eul(new Q(), f.pitch || 0, f.yaw, 0), T = new V().copy(f.p); T.y += this.rp[L.c].y; if (f.pitch) T.y += Math.sin(Math.abs(f.pitch) * D2R) * .13 * S; if (lo < 1) { T.lerp(this.P[L.c], lo); const fq = this.D[L.c].clone(); this.ik(k, T, _v3.set(Math.sin(f.yaw * D2R) + s * .12, 0, Math.cos(f.yaw * D2R)).applyQuaternion(_q2.identity().slerp(this.D[0], .35)).normalize().clone()); this.D[L.c].copy(tq).slerp(fq, lo); this.D[L.c + 1].copy(this.D[L.c]); if (f.pitch > 0) this.D[L.c + 1].copy(eul(_q, 0, f.yaw, 0)); } }
+    for (const [i, k, s] of [[0, 'l', 1], [1, 'r', -1]]) { const f = feet[i], L = this.limb[k], tq = eul(new Q(), f.pitch || 0, f.yaw, 0), T = new V().copy(f.p); T.y += this.rp[L.c].y; if (f.pitch) T.y += Math.sin(Math.abs(f.pitch) * D2R) * .13 * S; if (lo < 1) { T.lerp(this.P[L.c], lo); const fq = this.D[L.c].clone(); this.ik(k, T, _v3.set(Math.sin(f.yaw * D2R) + s * .12, 0, Math.cos(f.yaw * D2R)).applyQuaternion(_q2.identity().slerp(this.D[0], .35)).normalize().clone()); this.D[L.c].copy(tq).slerp(fq, lo); this.D[L.c + 1].copy(this.D[L.c]); if (f.pitch > 0) this.D[L.c + 1].copy(eul(_q, 0, f.yaw, 0)); }
+      if (lo > .5 && this.footLock) { const p = this.P[L.c], w = this.footLock(i, p, p.y - this.rp[L.c].y); if (w && (w.x || w.z)) { const fq = this.D[L.c].clone(), tq2 = this.D[L.c + 1].clone(), pl = this.P[L.b].clone().multiplyScalar(2).sub(this.P[L.a]).sub(p); if (pl.lengthSq() < 1e-4) pl.set(0, 0, 1); this.ik(k, w.clone().add(p), pl.normalize()); this.D[L.c].copy(fq); this.D[L.c + 1].copy(tq2); } }
+      this.P[L.c + 1].copy(this.off[L.c + 1]).applyQuaternion(this.D[L.c]).add(this.P[L.c]); }
     // Arme
     const G = this.wp.set(c[12], c[13], c[14]).multiplyScalar(S), b = _v.set(c[15], c[16], c[17]).normalize().clone(), hipSh = _v3.set(c[0], c[1], c[2]).multiplyScalar(S * (o.follow ?? 1)).addScaledVector(this.mh, this.hipY * lo); G.add(hipSh); const chest = this.D[3]; if (lo > 0) { _v2.copy(G).sub(this.rp[3]).applyQuaternion(_q.identity().slerp(chest, lo * .8)).add(this.P[3]); G.lerp(_v2, lo); }
     const GL = this.wpL.set(c[18], c[19], c[20]).multiplyScalar(S).add(hipSh); if (lo > 0) { _v2.copy(GL).sub(this.rp[3]).applyQuaternion(_q.identity().slerp(chest, lo * .8)).add(this.P[3]); GL.lerp(_v2, lo); } const bL = new V(c[21], c[22], c[23]).normalize(), two = c[24];
@@ -103,14 +107,14 @@ export class Skel {
 /* Schritt-Automatik: Fuesse bleiben in der Welt stehen, bis der Koerper sich zu weit entfernt */
 export class Stepper {
   constructor(sc, o = {}) { this.sc = sc; this.thr = (o.thr ?? .2) * sc; this.dur = o.dur ?? .17; this.hgt = (o.hgt ?? .1) * sc; this.f = [0, 1].map(() => ({ w: new V(), yaw: 0, a: new V(), ya: 0, t: 1, p: new V(), y: 0, pitch: 0, lift: 0 })); this.init = false; this.on = null; }
-  update(dt, pos, yaw, c, vel) {
+  update(dt, pos, yaw, c, vel, lead) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw), S = this.sc; for (let i = 0; i < 2; i++) {
-      const o = i ? 29 : 25, f = this.f[i], x = c[o] * S, z = c[o + 1] * S, up = Math.max(0, c[o + 2]) * S, wx = pos.x + x * cy + z * sy + (vel ? vel.x * this.dur * .6 : 0), wz = pos.z - x * sy + z * cy + (vel ? vel.z * this.dur * .6 : 0), wy = yaw + c[o + 3] * D2R;
+      const o = i ? 29 : 25, f = this.f[i], fr = lead ? c[o + 1] >= c[(i ? 25 : 29) + 1] ? 1 : .3 : 0, x = c[o] * S + (lead ? lead[1] * fr : 0), z = c[o + 1] * S + (lead ? lead[0] * fr : 0), up = Math.max(0, c[o + 2]) * S, wx = pos.x + x * cy + z * sy + (vel ? vel.x * this.dur * .6 : 0), wz = pos.z - x * sy + z * cy + (vel ? vel.z * this.dur * .6 : 0), wy = yaw + c[o + 3] * D2R;
       if (!this.init) { f.w.set(wx, 0, wz); f.yaw = wy; f.t = 1; }
       const dx = wx - f.w.x, dz = wz - f.w.z, dist = Math.hypot(dx, dz); let da = Math.atan2(Math.sin(wy - f.yaw), Math.cos(wy - f.yaw)); const other = this.f[1 - i];
       if (up > .02 * S) { const k = Math.min(1, dt * 16); f.w.x += dx * k; f.w.z += dz * k; f.yaw += da * k; f.lift = up; f.air = true; f.t = 1; }
       else { if (f.air) { f.air = false; f.lift = 0; this.on?.(i, 1.6, f.w); }
-        if (f.t >= 1 && (dist > this.thr || Math.abs(da) > .5) && (other.t >= 1 || other.t > .75 || dist > this.thr * 3)) { f.t = 0; f.a.copy(f.w); f.ya = f.yaw; f.big = Math.min(1.5, .5 + dist / this.thr * .4); }
+        if (f.t >= 1 && (dist > this.thr || Math.abs(da) > .5) && (other.t >= 1 || other.t > .75 || dist > this.thr * 6)) { f.t = 0; f.a.copy(f.w); f.ya = f.yaw; f.big = Math.min(1.5, .5 + dist / this.thr * .4); }
         if (f.t < 1) { const p = f.t; f.t = Math.min(1, f.t + dt / this.dur * (dist > this.thr * 4 ? 1.7 : 1)); const u = f.t * f.t * (3 - 2 * f.t); f.w.x = f.a.x + (wx - f.a.x) * u; f.w.z = f.a.z + (wz - f.a.z) * u; f.yaw = f.ya + Math.atan2(Math.sin(wy - f.ya), Math.cos(wy - f.ya)) * u; f.lift = Math.sin(Math.PI * f.t) * this.hgt * f.big; if (f.t >= 1 && p < 1) { f.lift = 0; this.on?.(i, f.big, f.w); } } else f.lift = 0; }
       const rx = f.w.x - pos.x, rz = f.w.z - pos.z; f.p.set(rx * cy - rz * sy, f.lift, rx * sy + rz * cy); f.y = Math.atan2(Math.sin(f.yaw - yaw), Math.cos(f.yaw - yaw)) / D2R; f.pitch = f.t < 1 ? Math.sin(Math.PI * f.t) * 22 * (f.t < .5 ? 1 : -.4) : 0; } this.init = true; return this.f;
   }

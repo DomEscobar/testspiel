@@ -19,8 +19,8 @@ export const ATK = {
   rupture: { r: [0, 24], a: 3.2, w: 3.2, p: 3, cd: 13, tr: [.7, 1] },
 };
 export class Boss {
-  constructor(n = 1, rnd = Math.random) { this.n = n; this.rnd = rnd; this.max = Math.round(3000 * (1 + .95 * (n - 1))); this.pmax = Math.round(150 * (1 + .55 * (n - 1))); this.reset(); }
-  reset() { Object.assign(this, { x: 0, z: -9, yaw: 0, hp: this.max, ph: 1, st: 'sleep', atk: 'intro', t: 0, seq: 0, poise: 0, pt: 0, tgt: null, vx: 0, vz: 0, wait: 0, cds: {}, last: '', chain: 0, crys: [], ult: 0, ev: [], threat: {}, crit: {}, time: 0, side: 1, sideT: 0 }); }
+  constructor(n = 1, rnd = Math.random) { this.n = n; this.rnd = rnd; this.max = Math.round(5200 * (1 + .9 * (n - 1))); this.pmax = Math.round(150 * (1 + .55 * (n - 1))); this.reset(); }
+  reset() { this.pmax = Math.round(150 * (1 + .55 * (this.n - 1))); Object.assign(this, { x: 0, z: -9, yaw: 0, hp: this.max, ph: 1, st: 'sleep', atk: 'intro', t: 0, seq: 0, poise: 0, pt: 0, tgt: null, vx: 0, vz: 0, wait: 0, cds: {}, last: '', chain: 0, crys: [], ult: 0, ev: [], threat: {}, crit: {}, time: 0, side: 1, sideT: 0 }); }
   emit(...e) { this.ev.push(e); }
   start(name, st = 'atk') { this.st = st; this.atk = name; this.t = 0; this.seq++; this.leapV = null; this.raind = false; const c = BOSS[name]; this.clip = c; this.vx = this.vz = 0; if (ATK[name]) { this.cds[name] = ATK[name].cd * (this.ph === 3 ? .8 : 1); this.last = name; } }
   wake(kurz) { if (this.st === 'sleep') { this.start('intro', 'intro'); if (kurz) this.t = 15.6; } }
@@ -30,7 +30,7 @@ export class Boss {
     d = Math.round(Math.max(0, Math.min(d, 900))); const floor = this.ph === 1 ? .66 : this.ph === 2 ? .33 : 0; this.hp = Math.max(0, this.hp - d); this.threat[id] = (this.threat[id] || 0) + d;
     if (this.hp <= this.max * floor && this.ph < 3) { this.hp = Math.max(1, Math.round(this.max * floor)); this.ph++; this.poise = 0; this.start('roar', 'trans'); this.emit('phase', this.ph); return d; }
     if (this.hp <= 0) { this.start('die', 'dead'); this.emit('dead'); return d; }
-    if (!down && this.st !== 'channel') { this.poise += ps; this.pt = 5; if (this.poise >= this.pmax) { this.poise = 0; this.start('stagger', 'stagger'); this.emit('stagger'); } } return d;
+    if (!down && this.st !== 'channel') { this.poise += ps; this.pt = 5; if (this.poise >= this.pmax) { this.poise = 0; this.pmax = Math.round(this.pmax * 1.18); this.start('stagger', 'stagger'); this.emit('stagger'); } } return d;
   }
   isDown() { const w = BOSS.stagger.down; return this.st === 'stagger' && this.t > w[0] && this.t < w[1]; }
   hitCrystal(i, d) { const c = this.crys[i]; if (!c || c.hp <= 0) return; c.hp = Math.max(0, c.hp - d); if (c.hp <= 0) this.emit('crys', i); if (this.st === 'channel' && this.crys.every(c => c.hp <= 0)) { this.crys = []; this.start('stagger', 'stagger'); this.emit('stagger', 1); } }
@@ -64,9 +64,9 @@ export class Boss {
     if (this.wait <= 0) { const a = this.choose(p); if (a) { this.chain = this.rnd() < [.45, .7, .85][this.ph - 1] ? 1 + (this.ph > 1 && this.rnd() < .5 ? 1 : 0) + (this.ph === 3 ? 1 : 0) : 0; this.start(a); } else this.wait = .15; }
     if (p.heal && this.wait > .1 && this.rnd() < dt * 3) this.wait = 0;
   }
-  pack() { const r = v => Math.round(v * 100) / 100; return { x: r(this.x), z: r(this.z), w: r(this.yaw), hp: this.hp, mx: this.max, ph: this.ph, st: this.st, a: this.atk, t: r(this.t), q: this.seq, po: Math.round(this.poise / this.pmax * 100), vx: r(this.vx), vz: r(this.vz), tg: this.tgt, cr: this.crys.map(c => [c.x, c.z, Math.round(c.hp)]), n: this.n, ul: this.ult, tm: Math.round(this.time) }; }
+  pack() { const r = v => Math.round(v * 100) / 100; return { x: r(this.x), z: r(this.z), w: r(this.yaw), hp: this.hp, mx: this.max, ph: this.ph, st: this.st, a: this.atk, t: r(this.t), q: this.seq, po: Math.round(this.poise / this.pmax * 100), pm: this.pmax, vx: r(this.vx), vz: r(this.vz), tg: this.tgt, cr: this.crys.map(c => [c.x, c.z, Math.round(c.hp)]), n: this.n, ul: this.ult, tm: Math.round(this.time) }; }
   // neuer Host uebernimmt mit letztem Stand
-  static from(s, n, rnd) { const b = new Boss(n, rnd); Object.assign(b, { x: s.x, z: s.z, yaw: s.w, hp: s.hp, max: s.mx, ph: s.ph, st: s.st, atk: s.a, t: s.t, seq: s.q, tgt: s.tg, ult: s.ul, time: s.tm, crys: s.cr.map(c => ({ x: c[0], z: c[1], hp: c[2], max: 80 })) }); b.pmax = Math.round(150 * (1 + .55 * (s.n - 1))); b.poise = s.po / 100 * b.pmax; b.clip = BOSS[s.a]; b.spawned = true; return b; }
+  static from(s, n, rnd) { const b = new Boss(n, rnd); Object.assign(b, { x: s.x, z: s.z, yaw: s.w, hp: s.hp, max: s.mx, ph: s.ph, st: s.st, atk: s.a, t: s.t, seq: s.q, tgt: s.tg, ult: s.ul, time: s.tm, crys: s.cr.map(c => ({ x: c[0], z: c[1], hp: c[2], max: 80 })) }); b.pmax = s.pm || Math.round(150 * (1 + .55 * (s.n - 1))); b.poise = s.po / 100 * b.pmax; b.clip = BOSS[s.a]; b.spawned = true; return b; }
 }
 
 /* ---------- Treffer am Helden ---------- */
