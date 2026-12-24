@@ -1,0 +1,13 @@
+// Entwicklung: Kontaktabzug der Bewegungen. dev.html?a=boss&c=sweepR,slam&n=10&v=side
+import * as THREE from 'three'; import { loadAll } from '../src/load.js'; import { makeHero, makeBoss } from '../src/chars.js'; import { HERO, BOSS, BODY, bodyClip } from '../src/clips.js';
+const q = new URLSearchParams(location.search), who = q.get('a') || 'boss', names = (q.get('c') || 'idle').split(','), n = +(q.get('n') || 10), W = +(q.get('w') || 220), HH = +(q.get('h') || 260), views = (q.get('v') || 'front').split(',');
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W * n, HH * names.length * views.length); document.body.append(R.domElement); R.setScissorTest(true); R.toneMapping = THREE.ACESFilmicToneMapping;
+const A = await loadAll(() => { }), S = new THREE.Scene(); S.background = new THREE.Color(0x565c66); S.add(new THREE.HemisphereLight(0xcfd8ff, 0x554433, 2.2)); const L = new THREE.DirectionalLight(0xffe0c0, 3); L.position.set(3, 6, 5); S.add(L); const env = new THREE.PMREMGenerator(R); S.environment = env.fromEquirectangular(A.tex.sky).texture;
+const boss = who === 'boss', k = boss ? 6.1 : 1; const grid = new THREE.GridHelper(20 * k, 20, 0x999999, 0x777777); S.add(grid);
+names.forEach((nm, row) => { views.forEach((vw, vi) => {
+  const o = boss ? makeBoss(A) : makeHero(A, +who.slice(1)); S.add(o.group); const a = o.actor; const [cn, arg] = nm.split(':'); const c = boss ? BOSS[cn] : HERO[cn] || (BODY[cn] && bodyClip(cn, o.stance)); const dur = +(q.get('d') || 0) || (c ? c.d : 1.2); const vel = new THREE.Vector3(0, 0, cn === 'run' ? 5.2 * k : cn === 'walk' ? 1.4 * k : cn === 'back' ? -2 : 0); if (cn === 'strafe') vel.x = 4;
+  if (c) a.play(c, { blend: 0 }); if (['tuck', 'air', 'fall'].includes(cn)) a.setMode(cn); let t = 0; const dt = 1 / 60; const settle = c ? 0 : 1; for (let i = 0; i < settle * 60; i++) o.update(dt, vel);
+  for (let i = 0; i < n; i++) { const T = dur * i / (n - 1); while (t < T - 1e-6) { if (cn === 'tuck') a.roll = t / dur * 360; if (cn === 'fall') a.mf = t * 30; o.update(dt, vel); t += dt; }
+    if (i === 0) o.update(0, vel);
+    const cam = new THREE.PerspectiveCamera(30, W / HH, .1, 500), D = (boss ? 5.6 : 5.2) * k * (+(q.get('z') || 1)), ang = { front: .5, side: 1.57, back: 3.6, ff: 0, sideL: -1.57, top: 1.2 }[vw]; cam.position.set(Math.sin(ang) * D, (vw === 'top' ? 3.4 : 1.35) * k, Math.cos(ang) * D); cam.lookAt(0, (+(q.get('y') || .95)) * k, 0); const x = i * W, y = (names.length * views.length - 1 - row * views.length - vi) * HH; R.setViewport(x, y, W, HH); R.setScissor(x, y, W, HH); R.render(S, cam); }
+  S.remove(o.group); }); }); document.title = 'fertig';

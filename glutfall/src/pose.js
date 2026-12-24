@@ -1,0 +1,118 @@
+// Animationssystem: Steuerwerte (Haende, Klinge, Huefte, Fuesse) -> Inverse Kinematik -> Skelett. Mocap liefert nur die Fortbewegung.
+import * as THREE from 'three';
+const V = THREE.Vector3, Q = THREE.Quaternion, D2R = Math.PI / 180;
+export const BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+const PAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20], N = 22;
+export const HIP = 0, CHEST = 3, HEAD = 5, HANDL = 9, HANDR = 13, FOOTL = 16, FOOTR = 20;
+
+/* ---------- Steuerwerte ----------
+ h Huefte (m, Menschengroesse) · hr Hueftdrehung · s Wirbelsaeule · n Kopf (Grad: nicken, drehen, neigen)
+ g Griffpunkt der Waffe · b Klingenrichtung · l/lb linke Hand (frei) · two linke Hand am Griff · lf/rf Fuesse [x, z, hoehe, drehung]
+ loco Mocap-Anteil · ar/al Arm-IK-Anteil */
+const F = { h: [0, 3], hr: [3, 3], s: [6, 3], n: [9, 3], g: [12, 3], b: [15, 3], l: [18, 3], lb: [21, 3], two: [24, 1], lf: [25, 4], rf: [29, 4], loco: [33, 1], ar: [34, 1], al: [35, 1] };
+export const CN = 36;
+const REST = new Float32Array(CN); { const s = (k, v) => REST.set([].concat(v), F[k][0]); s('g', [-.3, .95, .2]); s('b', [-.1, .5, .8]); s('l', [.32, .92, .12]); s('lb', [.1, -.4, .9]); s('lf', [.15, .06, 0, 8]); s('rf', [-.15, -.06, 0, -8]); s('ar', 1); s('al', 1); }
+export const ctl = o => { const c = REST.slice(); for (const k in o) if (F[k]) c.set([].concat(o[k]), F[k][0]); return c; };
+
+/* Clip: { d Dauer, k: [{t, ...Steuerwerte, z:1 (Halt, Tangente 0), m:[vor, seit]}], loop } -> fertige Kurven */
+export function clip(d, keys, o = {}) {
+  let cur = o.from ? ctl(o.from) : REST.slice(), m = [0, 0]; const K = keys.map(k => { cur = cur.slice(); for (const f in k) if (F[f]) cur.set([].concat(k[f]), F[f][0]); if (k.m) m = k.m; return { t: k.t, v: cur, z: k.z, m }; });
+  const T = K.map((k, i) => { const v = new Float32Array(CN + 2); if (k.z || i === 0 || i === K.length - 1) return v; const a = K[i - 1], b = K[i + 1], dt = b.t - a.t; for (let j = 0; j < CN + 2; j++) { const g = j < CN ? x => x.v[j] : x => x.m[j - CN], p0 = g(a), p = g(k), p1 = g(b); v[j] = (p - p0) * (p1 - p) <= 0 && j > 32 ? 0 : (p1 - p0) / dt; } return v; });
+  return { d, K, T, ...o };
+}
+const herm = (a, b, ta, tb, dt, u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * dt * ta + (3 * u2 - 2 * u3) * b + (u3 - u2) * dt * tb; };
+const seg = (c, t) => { const K = c.K; let i = 0; while (i < K.length - 2 && K[i + 1].t <= t) i++; return i; };
+const _c = [0, 1.42, 0]; // Drehzentrum der Haende
+export function sample(c, t, out) {
+  const K = c.K; if (c.loop) t %= c.d; if (t <= K[0].t) { out.set(K[0].v); return out; } if (t >= K.at(-1).t) { out.set(K.at(-1).v); return out; }
+  const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt, A = c.T[i], B = c.T[i + 1]; for (let j = 0; j < CN; j++) out[j] = a.v[j] === b.v[j] && !A[j] && !B[j] ? a.v[j] : herm(a.v[j], b.v[j], A[j], B[j], dt, u);
+  const e = u * u * (3 - 2 * u); // Griffpunkt auf Bogen statt Sehne
+  for (const o of [12, 18]) { let ra = 0, rb = 0, r = 0; for (let j = 0; j < 3; j++) { ra += (a.v[o + j] - _c[j]) ** 2; rb += (b.v[o + j] - _c[j]) ** 2; r += (out[o + j] - _c[j]) ** 2; } ra = Math.sqrt(ra); rb = Math.sqrt(rb); r = Math.sqrt(r) || 1; const w = Math.max(r, (ra + (rb - ra) * e) * .96) / r; for (let j = 0; j < 3; j++) out[o + j] = _c[j] + (out[o + j] - _c[j]) * w; }
+  return out;
+}
+export function rootAt(c, t, o = [0, 0]) { const K = c.K; if (t <= K[0].t) { o[0] = K[0].m[0]; o[1] = K[0].m[1]; return o; } if (t >= K.at(-1).t) { o[0] = K.at(-1).m[0]; o[1] = K.at(-1).m[1]; return o; } const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt; for (let j = 0; j < 2; j++) o[j] = a.m[j] === b.m[j] ? a.m[j] : herm(a.m[j], b.m[j], c.T[i][CN + j], c.T[i + 1][CN + j], dt, u); return o; }
+
+/* ---------- Mocap ---------- */
+export class Mocap {
+  constructor(json) { this.c = {}; for (const k in json) { const { n, q, h } = json[k]; let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += h[i * 3]; mz += h[i * 3 + 2]; } mx /= n; mz /= n; if (k === 'fall') { mx = h[0]; mz = h[2]; } this.c[k] = { n, q: Float32Array.from(q, x => x / 1e4), h: Float32Array.from(h, (x, i) => (x - (i % 3 === 0 ? mx : i % 3 === 2 ? mz : 0)) / 1e4) }; }
+    this.c.run.cyc = 19; this.c.walk.cyc = 35.5; }
+  // f in Bildern
+  get(k, f, q, h) { const c = this.c[k]; f = Math.max(0, Math.min(c.n - 1.001, f)); const i = f | 0, u = f - i; for (let b = 0; b < N; b++) { q[b].fromArray(c.q, (i * N + b) * 4).slerp(_q.fromArray(c.q, ((i + 1) * N + b) * 4), u); } h.fromArray(c.h, i * 3).lerp(_v.fromArray(c.h, i * 3 + 3), u); }
+}
+const _q = new Q(), _q2 = new Q(), _v = new V(), _v2 = new V(), _v3 = new V(), _e = new THREE.Euler(), _m = new THREE.Matrix4();
+const eul = (q, p, y, r) => q.setFromEuler(_e.set(p * D2R, y * D2R, r * D2R, 'YXZ'));
+const frame = (q, dir, pole) => { const n = new V().crossVectors(dir, pole); if (n.lengthSq() < 1e-8) n.crossVectors(dir, _v3.set(.13, .3, .9)); n.normalize(); const y = new V().crossVectors(n, dir); return q.setFromRotationMatrix(_m.makeBasis(dir, y, n)); };
+
+export class Skel {
+  constructor(scene, H) {
+    this.H = H; this.sc = H / 1.8; this.root = new THREE.Group(); const inner = new THREE.Group(); inner.rotation.y = -Math.PI / 2; inner.scale.setScalar(H); inner.add(scene); this.root.add(inner); this.root.updateMatrixWorld(true);
+    const all = {}; scene.traverse(o => { all[o.name.replace(/^mixamorig:?/, '')] = o; if (o.isMesh) { this.mesh = o; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; } });
+    this.b = BONES.map(n => all[n]); const wq = o => o.getWorldQuaternion(new Q()), wp = o => o.getWorldPosition(new V()); this.rq = this.b.map(wq); this.rp = this.b.map(wp); this.riq = this.rq.map(q => q.clone().invert()); this.arm = this.b[0].parent; this.armIQ = wq(this.arm).invert(); this.armIM = this.arm.matrixWorld.clone().invert();
+    this.off = this.rp.map((p, i) => i ? p.clone().sub(this.rp[PAR[i]]) : p.clone()); this.D = this.b.map(() => new Q()); this.P = this.rp.map(p => p.clone()); this.lq = this.b.map(() => new Q()); this.hipY = this.rp[0].y;
+    const F0 = (q, d, p) => frame(q, d.clone().normalize(), p).invert(), back = new V(0, 0, -1), fwd = new V(0, 0, 1);
+    this.limb = { L: [7, 8, 9, back], R: [11, 12, 13, back], l: [14, 15, 16, fwd], r: [18, 19, 20, fwd] }; for (const k in this.limb) { const [a, b, c, p] = this.limb[k]; this.limb[k] = { a, b, c, l1: this.off[b].length(), l2: this.off[c].length(), fa: F0(new Q(), this.off[b], p), fb: F0(new Q(), this.off[c], p), da: this.off[b].clone().normalize(), db: this.off[c].clone().normalize() }; }
+    this.hand = {}; for (const [k, s, i, f] of [['L', 'Left', 9, -1], ['R', 'Right', 13, 1]]) {
+      const h = this.rp[i], mid = wp(all[s + 'HandMiddle1']), th = wp(all[s + 'HandThumb2']), fd = mid.clone().sub(h), len = fd.length(); fd.normalize(); const u = th.sub(h); u.addScaledVector(fd, -u.dot(fd)).normalize(); const p = new V().crossVectors(u, fd).multiplyScalar(f); const inv = new Q().setFromRotationMatrix(_m.makeBasis(fd, u, new V().crossVectors(fd, u))).invert();
+      const ax = new V().crossVectors(fd, p).normalize(), curl = (n, ang, axis = ax) => { const b = all[n]; if (b) b.quaternion.copy(wq(b.parent).invert()).multiply(_q.setFromAxisAngle(axis, ang)).multiply(this._r[n]); };
+      this._r ??= Object.fromEntries(Object.entries(all).map(([n, o]) => [n, wq(o)])); this.hand[k] = { inv, grip: fd.clone().multiplyScalar(len * .86).addScaledVector(p, len * .28), curl: a => { for (const x of ['Index', 'Middle', 'Ring', 'Pinky']) { curl(s + 'Hand' + x + '1', a * 1.15); curl(s + 'Hand' + x + '2', a * 1.5); curl(s + 'Hand' + x + '3', a * .8); } curl(s + 'HandThumb1', a * .5); curl(s + 'HandThumb2', a * .5); } }; }
+    this.hand.L.curl(.55); this.hand.R.curl(.55); this.wp = new V(); this.wq = new Q(); this.wpL = new V(); this.wqL = new Q(); this.feet = [{}, {}]; this.fall = 0;
+    this.mq = this.b.map(() => new Q()); this.mh = new V(); this.tq = this.b.map(() => new Q()); this.th = new V(); this.look = 0; this.lookQ = new Q(); this.kick = new V(); this.breath = 0;
+  }
+  fk(from = 0) { for (let i = from; i < N; i++) { const p = PAR[i]; if (p < 0) { this.D[0].copy(this.lq[0]); continue; } this.D[i].copy(this.D[p]).multiply(this.lq[i]); this.P[i].copy(this.off[i]).applyQuaternion(this.D[p]).add(this.P[p]); } }
+  ik(k, T, pole, w = 1) {
+    const L = this.limb[k], A = this.P[L.a], d = _v.copy(T).sub(A); let r = d.length(); const mx = (L.l1 + L.l2) * .998, mn = Math.abs(L.l1 - L.l2) * 1.05 + .02 * this.sc; const rr = Math.max(mn, Math.min(mx, r)); d.normalize(); const ca = Math.max(-1, Math.min(1, (L.l1 * L.l1 + rr * rr - L.l2 * L.l2) / (2 * L.l1 * rr))), sa = Math.sqrt(1 - ca * ca);
+    const pp = _v2.copy(pole).addScaledVector(d, -pole.dot(d)); if (pp.lengthSq() < 1e-6) pp.set(0, -1, .1); pp.normalize(); const el = new V().copy(d).multiplyScalar(ca).addScaledVector(pp, sa), E = new V().copy(A).addScaledVector(el, L.l1), C = new V().copy(A).addScaledVector(d, rr), fd = C.clone().sub(E).normalize();
+    const qa = frame(new Q(), el, pp).multiply(L.fa), qb = frame(new Q(), fd, pp).multiply(L.fb); if (w < 1) { this.D[L.a].slerp(qa, w); this.D[L.b].slerp(qb, w); } else { this.D[L.a].copy(qa); this.D[L.b].copy(qb); }
+    this.P[L.b].copy(this.off[L.b]).applyQuaternion(this.D[L.a]).add(A); this.P[L.c].copy(this.off[L.c]).applyQuaternion(this.D[L.b]).add(this.P[L.b]); return fd;
+  }
+  // Hand umfasst einen Griff: Griffpunkt G, Klingenrichtung b
+  grip(k, G, b, pole, w) {
+    const L = this.limb[k], H = this.hand[k]; const fd = this.ik(k, G, pole).clone(); let bb = b.clone(), c = bb.dot(fd); const lim = .62; if (Math.abs(c) > lim) { const o = bb.clone().addScaledVector(fd, -c); if (o.lengthSq() < 1e-5) o.copy(pole).negate().addScaledVector(fd, pole.dot(fd)); o.normalize(); bb = o.multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(fd, Math.sign(c) * lim); }
+    const e = fd.clone().addScaledVector(bb, -fd.dot(bb)).normalize(), q = new Q().setFromRotationMatrix(_m.makeBasis(e, bb, new V().crossVectors(e, bb))).multiply(H.inv), hp = G.clone().sub(_v3.copy(H.grip).applyQuaternion(q));
+    if (w >= 1) this.ik(k, hp, pole); else { this.lerpIK(k, hp, pole, w); } // Verdrehung halb auf den Unterarm verteilen
+    const ax = this.P[L.c].clone().sub(this.P[L.b]).normalize(), rel = q.clone().multiply(_q.copy(this.D[L.b]).invert()), pr = _v.set(rel.x, rel.y, rel.z).dot(ax), tw = new Q(ax.x * pr, ax.y * pr, ax.z * pr, rel.w).normalize(); this.D[L.b].premultiply(new Q().slerp(tw, .5 * w)); if (w >= 1) this.D[L.c].copy(q); else this.D[L.c].slerp(q, w);
+  }
+  lerpIK(k, hp, pole, w) { const L = this.limb[k], a = this.oa.copy(this.D[L.a]), b = this.ob.copy(this.D[L.b]); this.ik(k, hp, pole); this.D[L.a].copy(a.slerp(this.D[L.a], w)); this.D[L.b].copy(b.slerp(this.D[L.b], w)); this.P[L.b].copy(this.off[L.b]).applyQuaternion(this.D[L.a]).add(this.P[L.a]); this.P[L.c].copy(this.off[L.c]).applyQuaternion(this.D[L.b]).add(this.P[L.b]); }
+  oa = new Q(); ob = new Q();
+  /* c Steuerwerte · mo {q,h}|null Mocap-Pose · feet [{p:V,yaw,pitch}] Modellraum · o {sep Griffabstand, dual, armPose} */
+  solve(c, feet, o = {}) {
+    const S = this.sc, lo = c[33], lq = this.lq, mq = this.mq; eul(_q, c[3], c[4], c[5]); lq[0].copy(_q).slerp(mq[0], lo); if (lo > 0) lq[0].multiply(eul(_q2, c[3] * lo, c[4] * lo, c[5] * lo));
+    for (let i = 1; i <= 3; i++) { eul(_q, c[6] / 3, c[7] / 3, c[8] / 3); if (lo > 0) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - lo).multiply(_q); else lq[i].copy(_q); }
+    for (let i = 4; i <= 5; i++) { eul(_q, c[9] / 2, c[10] / 2, c[11] / 2); if (lo > 0) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - lo * .7).multiply(_q); else lq[i].copy(_q); }
+    for (let i = 6; i < N; i++) lq[i].copy(mq[i]).slerp(_q2.identity(), 1 - Math.max(lo, i < 14 ? 1 - (i < 10 ? c[35] : c[34]) : 0));
+    if (this.look) lq[5].multiply(_q.identity().slerp(this.lookQ, this.look)); lq[3].multiply(eul(_q, this.breath, 0, 0));
+    this.P[0].set(c[0] * S, c[1] * S, c[2] * S).add(this.rp[0]).addScaledVector(this.mh, this.hipY * lo); this.fk();
+    // Beine
+    for (const [i, k, s] of [[0, 'l', 1], [1, 'r', -1]]) { const f = feet[i], L = this.limb[k], tq = eul(new Q(), f.pitch || 0, f.yaw, 0), T = new V().copy(f.p); T.y += this.rp[L.c].y; if (f.pitch) T.y += Math.sin(Math.abs(f.pitch) * D2R) * .13 * S; if (lo < 1) { T.lerp(this.P[L.c], lo); const fq = this.D[L.c].clone(); this.ik(k, T, _v3.set(Math.sin(f.yaw * D2R) + s * .12, 0, Math.cos(f.yaw * D2R)).applyQuaternion(_q2.identity().slerp(this.D[0], .35)).normalize().clone()); this.D[L.c].copy(tq).slerp(fq, lo); this.D[L.c + 1].copy(this.D[L.c]); if (f.pitch > 0) this.D[L.c + 1].copy(eul(_q, 0, f.yaw, 0)); } }
+    // Arme
+    const G = this.wp.set(c[12], c[13], c[14]).multiplyScalar(S), b = _v.set(c[15], c[16], c[17]).normalize().clone(), hipSh = _v3.set(c[0], c[1], c[2]).multiplyScalar(S * (o.follow ?? 1)).addScaledVector(this.mh, this.hipY * lo); G.add(hipSh); const chest = this.D[3]; if (lo > 0) { _v2.copy(G).sub(this.rp[3]).applyQuaternion(_q.identity().slerp(chest, lo * .8)).add(this.P[3]); G.lerp(_v2, lo); }
+    const GL = this.wpL.set(c[18], c[19], c[20]).multiplyScalar(S).add(hipSh); if (lo > 0) { _v2.copy(GL).sub(this.rp[3]).applyQuaternion(_q.identity().slerp(chest, lo * .8)).add(this.P[3]); GL.lerp(_v2, lo); } const bL = new V(c[21], c[22], c[23]).normalize(), two = c[24];
+    if (two > 0) { const g2 = G.clone().addScaledVector(b, -(o.sep ?? .22) * S); GL.lerp(g2, two); bL.lerp(b, two).normalize(); }
+    for (const [k, si, T, s] of [['L', 6, GL, 1], ['R', 10, G, -1]]) { const w = s > 0 ? c[35] : c[34]; if (w <= 0) continue; // Schluesselbein geht mit
+      const d0 = _v2.copy(this.off[si + 1]).applyQuaternion(this.D[si]).normalize().clone(), dt = T.clone().sub(this.P[si]).normalize(); this.D[si].premultiply(_q.identity().slerp(_q2.setFromUnitVectors(d0, dt), .22 * w)); for (let j = si + 1; j < si + 4; j++) { this.D[j].copy(this.D[PAR[j]]).multiply(lq[j]); this.P[j].copy(this.off[j]).applyQuaternion(this.D[PAR[j]]).add(this.P[PAR[j]]); }
+      const pole = new V(s * .75, -.8, -.45).applyQuaternion(_q.identity().slerp(chest, .6)); this.grip(k, T, s > 0 ? bL : b, pole.normalize(), w); }
+    // Waffe folgt der echten Handposition
+    this.setW('R', b, this.wp, this.wq, c[34]); this.setW('L', bL, this.wpL, this.wqL, c[35]); this.write();
+  }
+  setW(k, b, p, q, w) { const L = this.limb[k], H = this.hand[k], D = this.D[L.c]; p.copy(H.grip).applyQuaternion(D).add(this.P[L.c]); const u = _v2.set(0, 1, 0).applyQuaternion(_q.copy(H.inv).invert()).applyQuaternion(D), bb = b.clone().lerp(u, 1 - w).normalize(), fd = _v3.copy(this.P[L.c]).sub(this.P[L.b]); let e = fd.addScaledVector(bb, -fd.dot(bb)); if (e.lengthSq() < 1e-4 * this.sc * this.sc) e.set(0, 1, 0).addScaledVector(bb, -bb.y); e.normalize(); q.setFromRotationMatrix(_m.makeBasis(new V().crossVectors(bb, e), bb, e)); }
+  write() { const D = this.D; this.b[0].position.copy(this.P[0]).applyMatrix4(this.armIM); for (let i = 0; i < N; i++) { const p = PAR[i], w = _q.copy(D[i]).multiply(this.rq[i]); if (p < 0) this.b[i].quaternion.copy(this.armIQ).multiply(w); else this.b[i].quaternion.copy(this.riq[p]).multiply(_q2.copy(D[p]).invert()).multiply(w); } }
+  // Weltposition eines Knochens (nach root)
+  at(i, out = new V()) { return out.copy(this.P[i]).applyQuaternion(this.root.quaternion).add(this.root.position); }
+}
+
+/* Schritt-Automatik: Fuesse bleiben in der Welt stehen, bis der Koerper sich zu weit entfernt */
+export class Stepper {
+  constructor(sc, o = {}) { this.sc = sc; this.thr = (o.thr ?? .2) * sc; this.dur = o.dur ?? .17; this.hgt = (o.hgt ?? .1) * sc; this.f = [0, 1].map(() => ({ w: new V(), yaw: 0, a: new V(), ya: 0, t: 1, p: new V(), y: 0, pitch: 0, lift: 0 })); this.init = false; this.on = null; }
+  update(dt, pos, yaw, c, vel) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), S = this.sc; for (let i = 0; i < 2; i++) {
+      const o = i ? 29 : 25, f = this.f[i], x = c[o] * S, z = c[o + 1] * S, up = Math.max(0, c[o + 2]) * S, wx = pos.x + x * cy + z * sy + (vel ? vel.x * this.dur * .6 : 0), wz = pos.z - x * sy + z * cy + (vel ? vel.z * this.dur * .6 : 0), wy = yaw + c[o + 3] * D2R;
+      if (!this.init) { f.w.set(wx, 0, wz); f.yaw = wy; f.t = 1; }
+      const dx = wx - f.w.x, dz = wz - f.w.z, dist = Math.hypot(dx, dz); let da = Math.atan2(Math.sin(wy - f.yaw), Math.cos(wy - f.yaw)); const other = this.f[1 - i];
+      if (up > .02 * S) { const k = Math.min(1, dt * 16); f.w.x += dx * k; f.w.z += dz * k; f.yaw += da * k; f.lift = up; f.air = true; f.t = 1; }
+      else { if (f.air) { f.air = false; f.lift = 0; this.on?.(i, 1.6, f.w); }
+        if (f.t >= 1 && (dist > this.thr || Math.abs(da) > .5) && (other.t >= 1 || other.t > .75 || dist > this.thr * 3)) { f.t = 0; f.a.copy(f.w); f.ya = f.yaw; f.big = Math.min(1.5, .5 + dist / this.thr * .4); }
+        if (f.t < 1) { const p = f.t; f.t = Math.min(1, f.t + dt / this.dur * (dist > this.thr * 4 ? 1.7 : 1)); const u = f.t * f.t * (3 - 2 * f.t); f.w.x = f.a.x + (wx - f.a.x) * u; f.w.z = f.a.z + (wz - f.a.z) * u; f.yaw = f.ya + Math.atan2(Math.sin(wy - f.ya), Math.cos(wy - f.ya)) * u; f.lift = Math.sin(Math.PI * f.t) * this.hgt * f.big; if (f.t >= 1 && p < 1) { f.lift = 0; this.on?.(i, f.big, f.w); } } else f.lift = 0; }
+      const rx = f.w.x - pos.x, rz = f.w.z - pos.z; f.p.set(rx * cy - rz * sy, f.lift, rx * sy + rz * cy); f.y = Math.atan2(Math.sin(f.yaw - yaw), Math.cos(f.yaw - yaw)) / D2R; f.pitch = f.t < 1 ? Math.sin(Math.PI * f.t) * 22 * (f.t < .5 ? 1 : -.4) : 0; } this.init = true; return this.f;
+  }
+  out() { return this.f.map(f => ({ p: f.p, yaw: f.y, pitch: f.pitch })); }
+}

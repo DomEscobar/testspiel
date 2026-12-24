@@ -5,8 +5,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const srv = http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }
   if (p === '/healthz') { r.writeHead(200, { 'content-type': 'text/plain' }).end('dicke-luft'); return; }
-  const f = path.normalize(path.join(ROOT, p === '/' ? 'index.html' : p)); if (!f.startsWith(ROOT + path.sep)) { r.writeHead(403).end(); return; }
-  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('404'); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': p.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-cache' }).end(d); });
+  if (p === '/glutfall') { r.writeHead(302, { location: '/glutfall/' }).end(); return; }
+  const f = path.normalize(path.join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); if (!f.startsWith(ROOT + path.sep)) { r.writeHead(403).end(); return; }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('404'); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': /^\/(glutfall\/)?assets\//.test(p) ? 'public,max-age=31536000,immutable' : 'no-cache' }).end(d); });
 });
 const wss = new WebSocketServer({ server: srv, maxPayload: 16384 });
 wss.on('connection', (ws, q) => {

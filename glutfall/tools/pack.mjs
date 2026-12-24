@@ -1,0 +1,9 @@
+// Verpackt Rohmodelle: Texturen als WebP, quantisierte Geometrie, ohne Animationen. pack.mjs <ordner>
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { dedup, prune, quantize, simplify, weld } from '@gltf-transform/functions'; import sharp from 'sharp'; import fs from 'node:fs'; import path from 'node:path';
+const I = process.argv[2], only = process.argv[3], O = path.join(import.meta.dirname, '../public/mdl/'), io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const JOBS = { boss: ['bossr.glb', 4096, 2048, 1024], h0: ['h0r.glb', 2048, 1024, 1024], h1: ['h1r.glb', 2048, 1024, 1024], h2: ['h2r.glb', 2048, 1024, 1024], h3: ['h3r.glb', 2048, 1024, 1024], sword: ['sword.glb', 1024, 1024, 1024], statue: ['statue.glb', 1024, 1024, 512] };
+await Promise.all(Object.entries(JOBS).map(async ([n, [f, c, nn, o]]) => {
+  if (only && only !== n || !fs.existsSync(I + '/' + f)) return; const d = await io.read(I + '/' + f); for (const a of d.getRoot().listAnimations()) { a.listChannels().forEach(x => x.dispose()); a.listSamplers().forEach(x => x.dispose()); a.dispose(); }
+  for (const m of d.getRoot().listMaterials()) for (const [t, s, q] of [[m.getBaseColorTexture(), c, 82], [m.getNormalTexture(), nn, 84], [m.getMetallicRoughnessTexture(), o, 78]]) if (t) { t.setImage(new Uint8Array(await sharp(t.getImage()).resize(s, s).removeAlpha().webp({ quality: q, smartSubsample: true }).toBuffer())).setMimeType('image/webp'); }
+  d.createExtension((await import('@gltf-transform/extensions')).EXTTextureWebP).setRequired(true); await d.transform(dedup(), weld(), prune({ keepLeaves: true }), quantize({ quantizePosition: 16, quantizeNormal: 10, quantizeTexcoord: 14 })); await io.write(O + n + '.glb', d); console.log(n, (fs.statSync(O + n + '.glb').size / 1e6).toFixed(2) + ' MB');
+}));
