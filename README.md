@@ -50,9 +50,9 @@ Zum Testen: `?net=local` verbindet Tabs im selben Browser, `?lv=2` startet auf e
 
 ---
 
-# Glutfall
+# Jens the bigD
 
-Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen Morgrath, den elf Meter hohen Glutkönig. Nach dem Build liegt es unter `/glutfall/`.
+Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen Jens the bigD, den elf Meter hohen Glutkönig. Nach dem Build liegt es unter `/glutfall/`.
 
 - Entwickeln: `npm run dev:glutfall` (Port 5199). `dev.html?a=boss&c=slam,leap` zeigt Bewegungen als Kontaktabzug.
 - Bauen und starten: `npm run build && npm start`, dann `http://localhost:8080/glutfall/`

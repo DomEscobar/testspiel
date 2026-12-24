@@ -38,7 +38,7 @@ export const BODY = {
 };
 export function bodyClip(name, stance) { const S = STANCE[stance], K = BODY[name]; return clip(K.at(-1).t, K.map((k, i) => i === 0 || Object.keys(k).length === 1 ? { ...S, ...k } : k)); }
 
-/* ================= Boss: Morgrath ================= */
+/* ================= Boss: Jens the bigD ================= */
 const B = { g: [-.52, .82, .12], b: [-.16, -.42, .89], l: [.5, .84, .08], lb: [0, -.5, .85], two: 0, s: [5, -6, 0], hr: [2, -8, 0], n: [6, 12, 0], h: [0, -.05, 0], lf: [.24, .2, 0, 12], rf: [-.24, -.16, 0, -22] };
 export const BSTANCE = B; const X = (d, keys, o = {}) => clip(d, [{ t: 0, ...B }, ...keys, { t: d, ...B, hr: [2, -8 + (o.turnEnd || 0), 0], m: keys.reduce((a, k) => k.m || a, [0, 0]) }], o);
 const wideR = { g: [-.72, 1.18, -.34], b: [-.75, .28, -.6], l: [.46, 1.15, .36], lb: [.2, .2, .9], s: [2, -58, -4], hr: [0, -34, 0], n: [4, 82, 0], h: [0, -.08, -.08], lf: [.26, .3, 0, 4], rf: [-.3, -.26, 0, -48] };

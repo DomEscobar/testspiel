@@ -1,4 +1,4 @@
-// Morgrath, der Glutkoenig: Gehirn und Regeln. Ohne Browser lauffaehig, nur der Host rechnet.
+// Jens the bigD, der Glutkoenig: Gehirn und Regeln. Ohne Browser lauffaehig, nur der Host rechnet.
 import { BOSS } from './clips.js'; import { rootAt } from './pose.js';
 export const ARENA = 35, SC = 11 / 1.8, wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 // r Reichweite, a Winkel (halb), w Gewicht, p ab Phase, cd Abklingzeit, tr [drehen bis, Tempo], nx Folgeangriffe
