@@ -1,0 +1,27 @@
+{
+  "name": "dicke-luft",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dicke Luft – 3D-Coop-Horror im Browser für 1–4 Spieler",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.mjs",
+    "test": "node --test test/sim.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/anton": "^5.3.1",
+    "three": "^0.188.0",
+    "trystero": "^0.27.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.6"
+  }
+}
