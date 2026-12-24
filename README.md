@@ -4,6 +4,8 @@
 
 Findet die Sicherungen, bringt sie zum Aufzug, überlebt, bis er kommt. Euer Bauch arbeitet gegen euch: Der Druck steigt, und je lauter der Furz, desto weiter hört ihn der Schnüffler.
 
+**Direkt spielen:** https://domescobar.github.io/testspiel/
+
 ## Starten
 
 ```bash
