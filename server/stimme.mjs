@@ -1,5 +1,6 @@
 // Eine Aufnahme mit allen Spruechen wird an den passenden Pausen zerlegt. Spart gegenueber Einzelaufnahmen das 15-Fache.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+export const ffmpegDa = () => !spawnSync(process.env.FFMPEG || 'ffmpeg', ['-version']).error;
 const lauf = (args, ein) => new Promise((ok, no) => { const p = spawn(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-nostdin', ...args].filter(a => !(ein && a === '-nostdin')), { stdio: ['pipe', 'pipe', 'pipe'] }), O = []; let e = ''; p.stdout.on('data', d => O.push(d)); p.stderr.on('data', d => e = (e + d).slice(-500)); p.on('error', no); p.on('close', c => c ? no(new Error('ffmpeg: ' + e)) : ok(Buffer.concat(O))); p.stdin.on('error', () => { }); p.stdin.end(ein); });
 export const HZ = 44100; export async function pcm(ton) { const b = await lauf(['-i', '-', '-ac', '1', '-ar', String(HZ), '-f', 'f32le', '-'], ton); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - b.length % 4)); }
 // Sprechblöcke [Beginn, Ende] in Sekunden: alles, was lauter als „still“ ist, kurze Luecken verbunden

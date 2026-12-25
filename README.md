@@ -75,21 +75,22 @@ Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos
 
 **Ausprobieren ohne Kosten:** `npm run build && npm run schmiede:test`, dann `http://localhost:8080/glutfall/`. Im Testmodus wird nichts abgebucht, Körper und Stimme kommen von Detlef. Ohne Spielserver (GitHub Pages, Artifact) zeigt die Schmiede eine Vorführung.
 
-**Echt betreiben:** `npm start` auf einem Server mit HTTPS davor. Die Schmiede bleibt geschlossen, bis alles gesetzt ist:
+**Echt betreiben:** `npm start` auf einem Server mit HTTPS davor und installiertem `ffmpeg`. Die Schmiede bleibt geschlossen, bis alles da ist (der Server nennt beim Start, was fehlt):
 
 | Variable | Wofür |
 | --- | --- |
 | `WAVESPEED_API_KEY` | Bild, 3D-Körper, Skelett, Stimme (rund 0,80 $ je Boss) |
-| `CLAUDE_MODELL`, Claude-Zugang | Prüft Foto und Text, schreibt den Entwurf. Auf dem Server `ANTHROPIC_API_KEY` |
+| `CLAUDE_MODELL`, Claude-Zugang | Prüft Foto und Text, schreibt den Entwurf, liest geänderte Texte vor dem Kauf noch einmal. Auf dem Server `ANTHROPIC_API_KEY` |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Kasse. Webhook auf `/api/kasse`, Ereignisse `checkout.session.completed` und `checkout.session.async_payment_succeeded` |
 | `BASIS_URL` | Adresse des Spiels, z. B. `https://spiel.example` |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL`, `AGB_URL` | Pflichtangaben, vorher rechtlich prüfen lassen |
 | `DATEN` | Ablage der Bosse, Standard `daten/`. Dauerhaften Speicher nehmen und sichern |
 | `KOSTENDECKEL`, `TAGESBUDGET`, `VORSCHAUEN` | Höchstens 1,50 $ je Boss, 25 $ am Tag für kostenlose Vorschauen, eine offene Vorschau je Anschluss und Tag |
+| `ZAHLARTEN` | Stripe-Zahlarten, Standard `card` (samt Apple Pay und Google Pay), z. B. `card,paypal`. Nur sofortige Arten nehmen |
 | `HINTER_PROXY=1` | Nur setzen, wenn ein eigener Proxy davor `x-forwarded-for` setzt |
 
-Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück. Das Foto wird nach dem Bau gelöscht, auch beim Bilddienst; nicht gekaufte Entwürfe verschwinden nach sieben Tagen.
+Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück, ebenso jede Zahlung, zu der kein offener Boss gehört. Auf dem Server wird das Foto gelöscht, sobald die Vorschau steht. Der Bilddienst bewahrt hochgeladene Dateien nach eigenen Angaben sieben Tage auf und löscht sie dann selbst, früher geht es dort nicht; das gehört in die Datenschutzerklärung. Nicht gekaufte Entwürfe verschwinden nach fünf Tagen.
 
-Öffentliche Bosse erscheinen erst nach Freigabe: `node server/pruefen.mjs` zeigt die Warteschlange, `node server/pruefen.mjs freigeben <kennung>` gibt frei, `sperren` nimmt weg. Nach drei Meldungen oder wenn sich die abgebildete Person meldet, ist ein Boss sofort gesperrt.
+Öffentliche Bosse erscheinen erst nach Freigabe: `node server/pruefen.mjs` zeigt die Warteschlange, `node server/pruefen.mjs freigeben <kennung>` gibt frei, `sperren` nimmt weg, `entsperren` gibt nach einer Prüfung wieder frei. Nach drei Meldungen oder wenn sich die abgebildete Person meldet, ist ein Boss sofort gesperrt. Private Bosse sieht niemand durch, ihre Texte prüft nur Claude.
 
 Von Hand, ohne Kasse: `node tools/schmiede.mjs` oder in Claude Code der Skill `boss-schmieden`. Code: `server/ablauf.mjs` (Schritte), `server/anbieter.mjs` (Dienste), `server/schmiede.mjs` (Schnittstelle), `glutfall/src/schmiede.js`, `halle.js` und `tafel.js` (Oberfläche).
