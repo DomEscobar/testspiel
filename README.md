@@ -52,7 +52,7 @@ Zum Testen: `?net=local` verbindet Tabs im selben Browser, `?lv=2` startet auf e
 
 # Jens the bigD
 
-Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen einen von zwei elf Meter hohen Bossen, wählbar in der Lobby: Jens the bigD, der Glutkönig, oder Mifuel, the drunken Treeboxer. Nach dem Build liegt es unter `/glutfall/`.
+Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen elf Meter hohe Bosse: Jens the bigD, der Glutkönig, Mifuel, the drunken Treeboxer, Detlef, Herr der Belege, oder ein eigener Boss aus der Schmiede. Gewählt wird in der Halle der Bosse. Nach dem Build liegt es unter `/glutfall/`.
 
 - Entwickeln: `npm run dev:glutfall` (Port 5199). `dev.html?a=boss&c=slam,leap` zeigt Bewegungen als Kontaktabzug (`a=mifuel` für Mifuel).
 - Bauen und starten: `npm run build && npm start`, dann `http://localhost:8080/glutfall/`
@@ -68,3 +68,28 @@ Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskamp
 | Aufhelfen / Ziel erfassen | E halten / Tab | Y halten / R3 |
 
 Aufbau: `src/boss.js` ist das Gehirn des Bosses und läuft nur beim Raumöffner, `src/hero.js` die Helden, `src/clips.js` alle handgesetzten Bewegungen, `src/pose.js` und `src/actor.js` das Animationssystem (IK, Schrittautomatik, Mocap), `src/mifuel.js` Mifuels Bewegungen und Angriffe, `src/bosse.js` die Liste aller Bosse, `src/wer.js` ihre Texte und Stimmen, `src/world.js`, `src/fx.js` und `src/post.js` das Bild, `src/audio.js` der Ton. Verlässt der Raumöffner den Kampf, übernimmt automatisch ein anderer Spieler.
+
+## Boss-Schmiede
+
+Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos, der fertige Boss kostet 3 €. Ein Boss ist eine geprüfte Datendatei (`glutfall/src/spec.js`) plus Modell und Stimme, es entsteht nie neuer Code.
+
+**Ausprobieren ohne Kosten:** `npm run build && npm run schmiede:test`, dann `http://localhost:8080/glutfall/`. Im Testmodus wird nichts abgebucht, Körper und Stimme kommen von Detlef. Ohne Spielserver (GitHub Pages, Artifact) zeigt die Schmiede eine Vorführung.
+
+**Echt betreiben:** `npm start` auf einem Server mit HTTPS davor. Die Schmiede bleibt geschlossen, bis alles gesetzt ist:
+
+| Variable | Wofür |
+| --- | --- |
+| `WAVESPEED_API_KEY` | Bild, 3D-Körper, Skelett, Stimme (rund 0,80 $ je Boss) |
+| `CLAUDE_MODELL`, Claude-Zugang | Prüft Foto und Text, schreibt den Entwurf. Auf dem Server `ANTHROPIC_API_KEY` |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Kasse. Webhook auf `/api/kasse`, Ereignisse `checkout.session.completed` und `checkout.session.async_payment_succeeded` |
+| `BASIS_URL` | Adresse des Spiels, z. B. `https://spiel.example` |
+| `IMPRESSUM_URL`, `DATENSCHUTZ_URL`, `AGB_URL` | Pflichtangaben, vorher rechtlich prüfen lassen |
+| `DATEN` | Ablage der Bosse, Standard `daten/`. Dauerhaften Speicher nehmen und sichern |
+| `KOSTENDECKEL`, `TAGESBUDGET`, `VORSCHAUEN` | Höchstens 1,50 $ je Boss, 25 $ am Tag für kostenlose Vorschauen, eine offene Vorschau je Anschluss und Tag |
+| `HINTER_PROXY=1` | Nur setzen, wenn ein eigener Proxy davor `x-forwarded-for` setzt |
+
+Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück. Das Foto wird nach dem Bau gelöscht, auch beim Bilddienst; nicht gekaufte Entwürfe verschwinden nach sieben Tagen.
+
+Öffentliche Bosse erscheinen erst nach Freigabe: `node server/pruefen.mjs` zeigt die Warteschlange, `node server/pruefen.mjs freigeben <kennung>` gibt frei, `sperren` nimmt weg. Nach drei Meldungen oder wenn sich die abgebildete Person meldet, ist ein Boss sofort gesperrt.
+
+Von Hand, ohne Kasse: `node tools/schmiede.mjs` oder in Claude Code der Skill `boss-schmieden`. Code: `server/ablauf.mjs` (Schritte), `server/anbieter.mjs` (Dienste), `server/schmiede.mjs` (Schnittstelle), `glutfall/src/schmiede.js`, `halle.js` und `tafel.js` (Oberfläche).

@@ -1,0 +1,25 @@
+---
+name: boss-schmieden
+description: Baut aus einem Foto und ein paar Sätzen einen neuen spielbaren Boss für das Spiel in glutfall/ (Bild, 3D-Körper, Skelett, Stimme, Sprüche, Level, Probekampf). Nutzen, wenn jemand einen neuen Boss, Gegner oder ein Level aus einem Foto oder einer Beschreibung haben will.
+---
+
+# Boss schmieden
+
+Ein Boss ist eine geprüfte Datendatei plus Modell und Stimme. Es entsteht kein neuer Code. Regeln und Auswahl stehen in `glutfall/src/spec.js`, der Ablauf in `server/ablauf.mjs`.
+
+## Vorher
+
+- Die abgebildete Person ist erwachsen und einverstanden, sonst nicht bauen. Keine Promis, keine geschützten Figuren.
+- Necken ja, verletzen nein: keine Witze über Aussehen, Herkunft, Glauben, Krankheit oder Sexualität.
+- Das Repository ist öffentlich. Fotos echter Menschen nie einchecken, auch nicht als Zwischenstand. `daten/` ist ausgenommen.
+- Ein Boss kostet rund 0,80 $. Vor dem Bauen den Preis nennen und auf ein Ja warten.
+
+## Ablauf
+
+1. Foto ansehen und den Entwurf selbst schreiben: `entwurf.json` mit `boss` (Felder wie in `glutfall/public/bosse/detlef/boss.json`) und `kostuem` (Englisch, höchstens 90 Wörter, keine Waffe, kein Umhang). Waffe, Level und Sprüche aus konkreten Eigenheiten ableiten. Der Boss nimmt sich todernst.
+2. `node tools/schmiede.mjs vorschau foto.jpg "Text" entwurf.json`, danach `p.webp` im genannten Ordner ansehen: Person wiederzuerkennen, Arme 45 Grad weg vom Körper, leere Hände, Füße im Bild? Zeigen und Freigabe holen.
+3. `node tools/schmiede.mjs bauen <kennung>` dauert rund sechs Minuten. Bricht es ab, denselben Befehl noch einmal: Laufende Aufträge werden weiterverfolgt, nicht neu bezahlt.
+4. Nur wenn der Boss mit dem Spiel ausgeliefert werden soll: `node tools/schmiede.mjs einbauen <kennung> <kurzname>`, dann `npm test`.
+5. Im Spiel ansehen: `npm run dev:glutfall`, `http://localhost:5199/?boss=<kurzname>`. Auftritt, ein Kampf, alle Sprüche.
+
+`WAVESPEED_API_KEY` kommt aus der Umgebung. Ohne Schlüssel läuft mit `TESTMODUS=1` derselbe Weg ohne Kosten, heraus kommt der Körper von Detlef.
