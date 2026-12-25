@@ -18,8 +18,10 @@ export const ctl = o => { const c = REST.slice(); for (const k in o) if (F[k]) c
 export function clip(d, keys, o = {}) {
   let cur = o.from ? ctl(o.from) : REST.slice(), m = [0, 0]; const K = keys.map(k => { cur = cur.slice(); for (const f in k) if (F[f]) cur.set([].concat(k[f]), F[f][0]); if (k.m) m = k.m; return { t: k.t, v: cur, z: k.z, m }; });
   const T = K.map((k, i) => { const v = new Float32Array(CN + 2); if (k.z || i === 0 || i === K.length - 1) return v; const a = K[i - 1], b = K[i + 1], dt = b.t - a.t; for (let j = 0; j < CN + 2; j++) { const g = j < CN ? x => x.v[j] : x => x.m[j - CN], p0 = g(a), p = g(k), p1 = g(b); v[j] = (p - p0) * (p1 - p) <= 0 && j > 32 ? 0 : (p1 - p0) / dt; } return v; });
-  return { d, K, T, ...o };
+  if (o.riese) nachfedern(K, T, o.hits); return { d, K, T, ...o };
 }
+// Riesen halten nie wie eingefroren an: Der Koerper laeuft ein Stueck ueber die Halteposition hinaus und kommt zurueck. Was im Boden steckt, bleibt stecken
+function nachfedern(K, T, hits) { for (let i = 1; i < K.length - 1; i++) { if (!K[i].z) continue; const a = K[i - 1], k = K[i], b = K[i + 1], da = k.t - a.t, db = b.t - k.t, boden = (hits || []).some(h => h.k === 'circle' && k.t > h.t[0] - .05 && k.t < h.t[0] + .3); for (let j = 0; j < 24; j++) { if (boden && j > 11) break; const d = k.v[j] - a.v[j], e = b.v[j] - k.v[j]; if (Math.abs(e) > Math.abs(d) * .3 || Math.abs(d) < 1e-4) continue; const w = .075 * d / (.148 * Math.max(.3, db)), m = 1.6 * Math.abs(d) / da; T[i][j] = Math.max(-m, Math.min(m, w)); } } }
 const herm = (a, b, ta, tb, dt, u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * dt * ta + (3 * u2 - 2 * u3) * b + (u3 - u2) * dt * tb; };
 const seg = (c, t) => { const K = c.K; let i = 0; while (i < K.length - 2 && K[i + 1].t <= t) i++; return i; };
 const _c = [0, 1.42, 0]; // Drehzentrum der Haende
@@ -37,14 +39,17 @@ const KETTE = [[0, 6, .045], [6, 9, .022], [9, 12, .05], [15, 18, -.02], [21, 24
 export function kette(c, t, out) { sample(c, t, out); const e = Math.min(1, t / .12); for (const [a, b, d] of KETTE) { sample(c, Math.max(0, t + d * e), _k); for (let j = a; j < b; j++) out[j] = _k[j]; } return out; }
 // Echte Koerperdrehung in Grad, weich durch die Stuetzpunkte
 export function drehAt(D, t) { if (!D || t <= D[0][0]) return D ? D[0][1] : 0; const n = D.length - 1; if (t >= D[n][0]) return D[n][1]; let i = 0; while (D[i + 1][0] <= t) i++; const T = j => j <= 0 || j >= n ? 0 : (D[j + 1][1] - D[j - 1][1]) / (D[j + 1][0] - D[j - 1][0]), dt = D[i + 1][0] - D[i][0]; return herm(D[i][1], D[i + 1][1], T(i), T(i + 1), dt, (t - D[i][0]) / dt); }
-export function rootAt(c, t, o = [0, 0]) { const K = c.K; if (t <= K[0].t) { o[0] = K[0].m[0]; o[1] = K[0].m[1]; return o; } if (t >= K.at(-1).t) { o[0] = K.at(-1).m[0]; o[1] = K.at(-1).m[1]; return o; } const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt; for (let j = 0; j < 2; j++) o[j] = a.m[j] === b.m[j] ? a.m[j] : herm(a.m[j], b.m[j], c.T[i][CN + j], c.T[i + 1][CN + j], dt, u); return o; }
+// Weg des Koerpers. Riesen schieben ihre Masse an und bremsen sie ab, statt sofort volles Tempo zu haben
+export function rootAt(c, t, o = [0, 0]) { if (!c.riese) return weg(c, t, o); let x = 0, y = 0; for (let i = -3; i < 4; i++) { const w = (4 - Math.abs(i)) / 16; weg(c, Math.min(c.d, Math.max(0, t + i * .055)), o); x += o[0] * w; y += o[1] * w; } const e = Math.min(1, t / .16), f = Math.min(1, Math.max(0, (c.d - t) / .16)); if (e < 1 || f < 1) { weg(c, t, o); const k = Math.min(e, f); x = o[0] + (x - o[0]) * k; y = o[1] + (y - o[1]) * k; } o[0] = x; o[1] = y; return o; }
+function weg(c, t, o) { const K = c.K; if (t <= K[0].t) { o[0] = K[0].m[0]; o[1] = K[0].m[1]; return o; } if (t >= K.at(-1).t) { o[0] = K.at(-1).m[0]; o[1] = K.at(-1).m[1]; return o; } const i = seg(c, t), a = K[i], b = K[i + 1], dt = b.t - a.t, u = (t - a.t) / dt; for (let j = 0; j < 2; j++) o[j] = a.m[j] === b.m[j] ? a.m[j] : herm(a.m[j], b.m[j], c.T[i][CN + j], c.T[i + 1][CN + j], dt, u); return o; }
 
 /* ---------- Mocap ---------- */
 export class Mocap {
   constructor(json) { this.c = {}; for (const k in json) { const { n, q, h } = json[k]; let mx = 0, mz = 0; for (let i = 0; i < n; i++) { mx += h[i * 3]; mz += h[i * 3 + 2]; } mx /= n; mz /= n; if (k === 'fall') { mx = h[0]; mz = h[2]; } this.c[k] = { n, q: Float32Array.from(q, x => x / 1e4), h: Float32Array.from(h, (x, i) => (x - (i % 3 === 0 ? mx : i % 3 === 2 ? mz : 0)) / 1e4) }; }
-    this.c.run.cyc = 19; this.c.walk.cyc = 35.5; }
+    this.sq = Array.from({ length: N }, () => new Q()); this.sh = new V(); this.c.run.cyc = 19; this.c.walk.cyc = 35.5; }
   // f in Bildern
-  get(k, f, q, h) { const c = this.c[k]; f = Math.max(0, Math.min(c.n - 1.001, f)); const i = f | 0, u = f - i; for (let b = 0; b < N; b++) { q[b].fromArray(c.q, (i * N + b) * 4).slerp(_q.fromArray(c.q, ((i + 1) * N + b) * 4), u); } h.fromArray(c.h, i * 3).lerp(_v.fromArray(c.h, i * 3 + 3), u); }
+  get(k, f, q, h) { const c = this.c[k]; f = Math.max(0, Math.min(c.n - 1.001, f)); if (c.cyc && f + c.cyc <= c.n - 1) { const w = f / c.cyc; if (w < 1) { this.roh(k, f + c.cyc, this.sq, this.sh); this.roh(k, f, q, h); for (let b = 0; b < N; b++) q[b].slerp(this.sq[b], 1 - w); h.lerp(this.sh, 1 - w); return; } } this.roh(k, f, q, h); }
+  roh(k, f, q, h) { const c = this.c[k], i = f | 0, u = f - i; for (let b = 0; b < N; b++) { q[b].fromArray(c.q, (i * N + b) * 4).slerp(_q.fromArray(c.q, ((i + 1) * N + b) * 4), u); } h.fromArray(c.h, i * 3).lerp(_v.fromArray(c.h, i * 3 + 3), u); }
 }
 const _q = new Q(), _q2 = new Q(), _v = new V(), _v2 = new V(), _v3 = new V(), _e = new THREE.Euler(), _m = new THREE.Matrix4();
 const eul = (q, p, y, r) => q.setFromEuler(_e.set(p * D2R, y * D2R, r * D2R, 'YXZ'));
@@ -75,7 +80,7 @@ export class Skel {
   // Hand umfasst einen Griff: Griffpunkt G, Klingenrichtung b
   grip(k, G, b, pole, w) {
     const L = this.limb[k], H = this.hand[k], sa = w < 1 ? this.D[L.a].clone() : null, sb = w < 1 ? this.D[L.b].clone() : null; const fd = this.ik(k, G, pole).clone(); if (sa) { this.D[L.a].copy(sa); this.D[L.b].copy(sb); } let bb = b.clone(), c = bb.dot(fd); const lim = .62; if (Math.abs(c) > lim) { const o = bb.clone().addScaledVector(fd, -c); if (o.lengthSq() < 1e-5) o.copy(pole).negate().addScaledVector(fd, pole.dot(fd)); o.normalize(); bb = o.multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(fd, Math.sign(c) * lim); }
-    const e = fd.clone().addScaledVector(bb, -fd.dot(bb)).normalize(), q = new Q().setFromRotationMatrix(_m.makeBasis(e, bb, new V().crossVectors(e, bb))).multiply(H.inv), hp = G.clone().sub(_v3.copy(H.grip).applyQuaternion(q));
+    const e = fd.clone().addScaledVector(bb, -fd.dot(bb)).normalize(), q = new Q().setFromRotationMatrix(_m.makeBasis(e, bb, new V().crossVectors(e, bb))).multiply(H.inv); if (this.ruhig) { const m = (this.hq ??= {})[k]; if (m && this.dt) q.copy(m.rotateTowards(q, this.dt * (9 + 22 * (this.flink || 0)))); else (this.hq[k] = new Q()).copy(q); } const hp = G.clone().sub(_v3.copy(H.grip).applyQuaternion(q));
     if (w >= 1) this.ik(k, hp, pole); else { this.lerpIK(k, hp, pole, w); } // Verdrehung halb auf den Unterarm verteilen
     const ax = this.P[L.c].clone().sub(this.P[L.b]).normalize(), rel = q.clone().multiply(_q.copy(this.D[L.b]).invert()), pr = _v.set(rel.x, rel.y, rel.z).dot(ax), tw = new Q(ax.x * pr, ax.y * pr, ax.z * pr, rel.w).normalize(); this.D[L.b].premultiply(new Q().slerp(tw, .5 * w)); if (w >= 1) this.D[L.c].copy(q); else this.D[L.c].slerp(q, w);
   }
@@ -115,8 +120,9 @@ export class Skel {
 
 /* Schritt-Automatik: Fuesse bleiben in der Welt stehen, bis der Koerper sich zu weit entfernt */
 export class Stepper {
-  constructor(sc, o = {}) { this.sc = sc; this.thr = (o.thr ?? .2) * sc; this.dur = o.dur ?? .17; this.hgt = (o.hgt ?? .1) * sc; this.f = [0, 1].map(() => ({ w: new V(), yaw: 0, a: new V(), ya: 0, t: 1, p: new V(), y: 0, pitch: 0, lift: 0 })); this.init = false; this.on = null; }
+  constructor(sc, o = {}) { this.sc = sc; this.thr = (o.thr ?? .2) * sc; this.dur = o.dur ?? .17; this.hgt = (o.hgt ?? .1) * sc; this.riese = !!o.riese; this.g = 0; this.gw = 0; this.f = [0, 1].map(() => ({ w: new V(), yaw: 0, a: new V(), ya: 0, t: 1, p: new V(), y: 0, pitch: 0, lift: 0 })); this.init = false; this.on = null; }
   update(dt, pos, yaw, c, vel, lead, plan) {
+    if (this.riese && this.init) { const sp = vel && !plan ? Math.hypot(vel.x, vel.z) : 0, an = sp > (this.geht ? .07 : .14) * this.sc; this.gw += ((an ? Math.min(1, .35 + sp / this.sc * 1.1) : 0) - this.gw) * Math.min(1, dt * (an ? 5 : 7)); if (an) return this.gang(dt, pos, yaw, c, vel, sp); this.geht = false; }
     const cy = Math.cos(yaw), sy = Math.sin(yaw), S = this.sc; for (let i = 0; i < 2; i++) {
       const o = i ? 29 : 25, f = this.f[i], fr = lead ? c[o + 1] >= c[(i ? 25 : 29) + 1] ? 1 : .3 : 0, x = c[o] * S + (lead ? lead[1] * fr : 0), z = c[o + 1] * S + (lead ? lead[0] * fr : 0), up = Math.max(0, c[o + 2]) * S, wx = pos.x + x * cy + z * sy + (vel ? vel.x * this.dur * .6 : 0), wz = pos.z - x * sy + z * cy + (vel ? vel.z * this.dur * .6 : 0), wy = yaw + c[o + 3] * D2R;
       if (!this.init) { f.w.set(wx, 0, wz); f.yaw = wy; f.t = 1; } f.hp ??= 0; f.hl ??= 0; if (plan) { this.geplant(f, i, dt, pos, yaw, c, plan); continue; } f.ps = null; f.hp *= Math.exp(-dt * 16); f.hl *= Math.exp(-dt * 16);
@@ -126,6 +132,14 @@ export class Stepper {
         if (f.t >= 1 && (dist > this.thr || Math.abs(da) > .5) && (other.t >= 1 || other.t > .75 || dist > this.thr * 6)) { f.t = 0; f.a.copy(f.w); f.ya = f.yaw; f.big = Math.min(1.5, .5 + dist / this.thr * .4); }
         if (f.t < 1) { const p = f.t; f.t = Math.min(1, f.t + dt / this.dur * (dist > this.thr * 4 ? 1.7 : 1)); const u = f.t * f.t * (3 - 2 * f.t); f.w.x = f.a.x + (wx - f.a.x) * u; f.w.z = f.a.z + (wz - f.a.z) * u; f.yaw = f.ya + Math.atan2(Math.sin(wy - f.ya), Math.cos(wy - f.ya)) * u; f.lift = Math.sin(Math.PI * f.t) * this.hgt * f.big; if (f.t >= 1 && p < 1) { f.lift = 0; this.on?.(i, f.big, f.w); } } else f.lift = 0; }
       const rx = f.w.x - pos.x, rz = f.w.z - pos.z; f.p.set(rx * cy - rz * sy, Math.max(f.lift, f.hl), rx * sy + rz * cy); f.y = Math.atan2(Math.sin(f.yaw - yaw), Math.cos(f.yaw - yaw)) / D2R; f.pitch = f.t < 1 ? Math.sin(Math.PI * f.t) * 22 * (f.t < .5 ? 1 : -.4) : f.hp; } this.init = true; return this.f;
+  }
+  // Gang der Riesen: Der Standfuss klebt am Boden, der andere schwingt genau dorthin, wo der Koerper ihn gleich braucht
+  gang(dt, pos, yaw, c, vel, sp) {
+    const S = this.sc, SW = .42, T = 1.75 - .7 * Math.min(1, sp / S / 1.5); if (!this.geht) { this.geht = true; this.yp = yaw; this.wy = 0; const b = this.f.map(f => (f.w.x - pos.x) * vel.x + (f.w.z - pos.z) * vel.z); this.g = b[0] < b[1] ? 0 : .5; for (const f of this.f) { f.sw = false; f.t = 1; f.air = false; f.lift = 0; } }
+    this.wy += (Math.atan2(Math.sin(yaw - this.yp), Math.cos(yaw - this.yp)) / Math.max(dt, 1e-4) - this.wy) * Math.min(1, dt * 8); this.yp = yaw; this.g = (this.g + dt / T) % 1; const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    this.f.forEach((f, i) => { const o = i ? 29 : 25, ph = (this.g + (i ? .5 : 0)) % 1; f.ps = null; if (ph < SW) { if (!f.sw) { f.sw = true; f.a.copy(f.w); f.ya = f.yaw; f.s0 = Math.min(ph, SW * .8); } const p = Math.max(0, (ph - f.s0) / (SW - f.s0)), e = p * p * (3 - 2 * p), rest = (SW - ph) * T, vor = rest + (1 - SW) * T * .46, y = yaw + this.wy * rest, cY = Math.cos(y), sY = Math.sin(y), x = c[o] * S, z = c[o + 1] * S * .35, tx = pos.x + x * cY + z * sY + vel.x * vor, tz = pos.z - x * sY + z * cY + vel.z * vor, ty = y + c[o + 3] * D2R * .7; f.w.x = f.a.x + (tx - f.a.x) * e; f.w.z = f.a.z + (tz - f.a.z) * e; f.yaw = f.ya + Math.atan2(Math.sin(ty - f.ya), Math.cos(ty - f.ya)) * e; f.hl = Math.sin(Math.PI * p ** .8) * (.07 + .07 * Math.min(1, sp / S)) * S; f.hp += ((p < .45 ? 34 * (1 - p / .45) : -16 * Math.sin((p - .45) / .55 * Math.PI)) - f.hp) * Math.min(1, dt * 14); }
+      else { if (f.sw) { f.sw = false; this.on?.(i, .75 + .5 * Math.min(1, sp / S), f.w); } f.hl *= Math.exp(-dt * 40); const wy = yaw + c[o + 3] * D2R, da = Math.atan2(Math.sin(wy - f.yaw), Math.cos(wy - f.yaw)); if (Math.abs(da) > .8) f.yaw += da - Math.sign(da) * .8; const ab = Math.max(0, (ph - .8) / .2); f.hp += (30 * ab * ab - f.hp) * Math.min(1, dt * 16); }
+      const rx = f.w.x - pos.x, rz = f.w.z - pos.z; f.lift = 0; f.p.set(rx * cy - rz * sy, f.hl, rx * sy + rz * cy); f.y = Math.atan2(Math.sin(f.yaw - yaw), Math.cos(f.yaw - yaw)) / D2R; f.pitch = f.hp; }); return this.f;
   }
   // Gesetzte Schritte eines Angriffs: [Fuss, von, bis, x, z, Drehung, Hoehe]. Dazwischen steht der Fuss, dreht auf dem Ballen und hebt hinten die Ferse
   geplant(f, i, dt, pos, yaw, c, P) {
@@ -139,4 +153,3 @@ export class Stepper {
 
 // Ganze Drehungen: Die Haende stehen im Koerperraum, darum dreht sich der ganze Riese und nicht nur die Huefte
 export const spinKeys = (d, keys) => { const S = []; let p = 0; for (const k of keys) { if (k.hr && k.hr[1] >= 40) { if (!S.length) S.push([p, 0]); S.push([k.t, k.hr[1]]); k.hr = [k.hr[0], 0, k.hr[2]]; } p = k.t; } S.push([d, 360]); return S; };
-export const spinAt = (S, t) => { if (!S || t <= S[0][0]) return 0; for (let i = 1; i < S.length; i++) if (t < S[i][0]) { const [a, x] = S[i - 1], [b, y] = S[i]; return (x + (y - x) * (t - a) / (b - a)) * Math.PI / 180; } return 0; };

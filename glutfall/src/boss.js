@@ -3,9 +3,9 @@ import { KIND, kennt, ATK } from './bosse.js'; import { rootAt } from './pose.js
 export const FAKE = .12, ARENA = 35, SC = 11 / 1.8, wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Boss {
   constructor(n = 1, rnd = Math.random, kind = 'jens') { this.kind = kennt(kind) ? kind : 'jens'; const K = KIND[this.kind]; this.A = K.A; this.C = K.C; this.base = K.base; this.tempo = K.tempo; this.n = n; this.rnd = rnd; this.max = Math.round(5200 * K.zaeh * (1 + .9 * (n - 1))); this.pmax = Math.round(150 * (1 + .55 * (n - 1))); this.reset(); }
-  reset() { this.pmax = Math.round(150 * (1 + .55 * (this.n - 1))); Object.assign(this, { x: 0, z: -9, yaw: 0, hp: this.max, ph: 1, st: 'sleep', atk: 'intro', t: 0, seq: 0, poise: 0, pt: 0, tgt: null, vx: 0, vz: 0, wait: 0, cds: {}, last: '', chain: 0, crys: [], ult: 0, ev: [], threat: {}, crit: {}, time: 0, side: 1, sideT: 0, faked: false, downs: 0 }); }
+  reset() { this.pmax = Math.round(150 * (1 + .55 * (this.n - 1))); Object.assign(this, { x: 0, z: -9, yaw: 0, hp: this.max, ph: 1, st: 'sleep', atk: 'intro', t: 0, seq: 0, poise: 0, pt: 0, tgt: null, vx: 0, vz: 0, rx: 0, rz: 0, wv: 0, wait: 0, cds: {}, last: '', chain: 0, crys: [], ult: 0, ev: [], threat: {}, crit: {}, time: 0, side: 1, sideT: 0, faked: false, downs: 0 }); }
   emit(...e) { this.ev.push(e); }
-  start(name, st = 'atk') { this.st = st; this.atk = name; this.t = 0; this.seq++; this.leapV = null; this.raind = false; const c = this.C[name]; this.clip = c; this.vx = this.vz = 0; if (this.A[name]) { this.cds[name] = this.A[name].cd * (this.ph === 3 ? .8 : 1); this.last = name; } }
+  start(name, st = 'atk') { this.st = st; this.atk = name; this.t = 0; this.seq++; this.leapV = null; this.raind = false; const c = this.C[name]; this.clip = c; this.rx = this.vx; this.rz = this.vz; this.vx = this.vz = 0; if (this.A[name]) { this.cds[name] = this.A[name].cd * (this.ph === 3 ? .8 : 1); this.last = name; } }
   wake(kurz) { if (this.st === 'sleep') { this.start('intro', 'intro'); if (kurz) this.t = 15.6; } }
   // Schaden durch Helden; liefert tatsaechlich angerechneten Schaden
   damage(id, d, ps, crit) {
@@ -23,11 +23,13 @@ export class Boss {
     const d = Math.hypot(p.x - this.x, p.z - this.z), a = Math.abs(wrapPi(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw)), L = []; let sum = 0;
     for (const k in this.A) { const A = this.A[k]; if (!A.w || A.p > this.ph || A.q < this.ph || (this.cds[k] || 0) > 0 || d < A.r[0] || d > A.r[1] || a > A.a) continue; let w = A.w; if (k === this.last) w *= .25; if (A.behind && a > 1.5) w *= A.behind; if (A.p === this.ph && this.ph > 1) w *= 1.5; L.push([k, w]); sum += w; }
     if (!L.length) return null; let r = this.rnd() * sum; for (const [k, w] of L) if ((r -= w) <= 0) return k; return L[0][0]; }
-  turn(dt, p, rate) { if (!p) return; const w = wrapPi(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw), s = rate * dt; this.yaw = wrapPi(this.yaw + Math.max(-s, Math.min(s, w))); }
+  turn(dt, p, rate) { if (!p) return; const w = wrapPi(Math.atan2(p.x - this.x, p.z - this.z) - this.yaw), z = Math.max(-rate, Math.min(rate, w * 5)), s = rate * 5 * dt; this.wv += Math.max(-s, Math.min(s, z - this.wv)); this.yaw = wrapPi(this.yaw + this.wv * dt); }
+  // Restschwung: Gehen und Drehen laufen in den Angriff aus, statt abzureissen
+  aus(dt, dreh) { if (!dreh && this.wv) { this.wv *= Math.exp(-dt * 9); if (Math.abs(this.wv) < .01) this.wv = 0; this.yaw = wrapPi(this.yaw + this.wv * dt); } const k = Math.exp(-dt * 5); this.rx *= k; this.rz *= k; return [this.rx * dt, this.rz * dt]; }
   update(dt, players) {
     this.t += dt; this.time += dt; const P = players.filter(p => p.alive); for (const k in this.cds) this.cds[k] -= dt; if ((this.pt -= dt) < 0) this.poise = Math.max(0, this.poise - dt * 14); let p = P.find(q => q.id === this.tgt); const c = this.clip;
     const mv = (vx, vz) => { this.x += vx; this.z += vz; const r = Math.hypot(this.x, this.z), R = ARENA - 6; if (r > R) { this.x *= R / r; this.z *= R / r; } };
-    if (this.st === 'sleep' || this.st === 'dead') return;
+    if (this.st === 'sleep' || this.st === 'dead') return; if (this.st !== 'idle') mv(...this.aus(dt, this.st === 'atk' && this.t < this.A[this.atk].tr[0]));
     if (this.st === 'intro') { if (this.t >= c.d) { this.st = 'idle'; this.wait = .5; } return; }
     if (this.st === 'trans') { this.crys = []; if (this.t >= c.d) { this.st = 'idle'; this.wait = .2; if (this.ph === 3) this.wantUlt = true; } return; }
     if (this.st === 'fake') { this.crys = []; if (this.t >= c.d) { this.start('counter'); } return; }
