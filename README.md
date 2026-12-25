@@ -52,7 +52,7 @@ Zum Testen: `?net=local` verbindet Tabs im selben Browser, `?lv=2` startet auf e
 
 # Jens the bigD
 
-Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen elf Meter hohe Bosse: Jens the bigD, der Glutkönig, Mifuel, the drunken Treeboxer, Detlef, Herr der Belege, oder ein eigener Boss aus der Schmiede. Gewählt wird in der Halle der Bosse. Nach dem Build liegt es unter `/glutfall/`.
+Zweites Spiel im selben Repo, eigenständig im Ordner `glutfall/`: Koop-Bosskampf für 1 bis 4 Spieler (fehlende Plätze füllen KI-Gefährten) gegen elf Meter hohe Bosse: Jens the bigD, der Glutkönig, Mifuel, the drunken Treeboxer, Detlef, Herr der Belege, oder ein eigener Boss aus der Schmiede. Gewählt wird direkt auf dem Startbild, vor dem Riesen. Nach dem Build liegt es unter `/glutfall/`.
 
 - Entwickeln: `npm run dev:glutfall` (Port 5199). `dev.html?a=boss&c=slam,leap` zeigt Bewegungen als Kontaktabzug (`a=mifuel` für Mifuel).
 - Bauen und starten: `npm run build && npm start`, dann `http://localhost:8080/glutfall/`
@@ -114,5 +114,7 @@ Im Alltag: Update mit `git pull` und demselben `up`-Befehl, Protokoll mit `docke
 Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück, ebenso jede Zahlung, zu der kein offener Boss gehört. Auf dem Server wird das Foto gelöscht, sobald die Vorschau steht. Der Bilddienst bewahrt hochgeladene Dateien nach eigenen Angaben sieben Tage auf und löscht sie dann selbst, früher geht es dort nicht; das gehört in die Datenschutzerklärung. Nicht gekaufte Entwürfe verschwinden nach fünf Tagen.
 
 Öffentliche Bosse erscheinen erst nach Freigabe: `node server/pruefen.mjs` zeigt die Warteschlange, `node server/pruefen.mjs freigeben <kennung>` gibt frei, `sperren` nimmt weg, `entsperren` gibt nach einer Prüfung wieder frei. Nach drei Meldungen oder wenn sich die abgebildete Person meldet, ist ein Boss sofort gesperrt. Private Bosse sieht niemand durch, ihre Texte prüft nur Claude.
+
+**Punkte und Bestenliste.** Jeder Boss hat ein Duell (seine Siege gegen die der Spieler) und eine Bestenliste, beides ohne Schlüssel und auch bei geschlossener Schmiede. Die Regeln stehen in `glutfall/src/punkte.js`, Spiel und Server rechnen mit derselben Datei. Jeder Kampf holt sich beim Start einen Schein vom Server, der einmal gilt: Der Server rechnet die Punkte selbst aus und lehnt Zeiten ab, die noch nicht vergangen sein können. Wer sein Spiel verändert, kann trotzdem bessere Rohwerte melden, für Preise taugt die Liste also nicht. Gespeichert wird unter `DATEN` (`punkte/<boss>.json`, bei eigenen Bossen im Ordner des Bosses), dabei nur der frei gewählte Name und das Ergebnis; das gehört in die Datenschutzerklärung. Ansehen: `node server/pruefen.mjs punkte jens`, eine Zeile streichen: `node server/pruefen.mjs punkte jens 3`. Ohne Server zeigt das Spiel nur die eigenen Kämpfe auf dem Gerät.
 
 Von Hand, ohne Kasse: `node tools/schmiede.mjs` oder in Claude Code der Skill `boss-schmieden`. Code: `server/ablauf.mjs` (Schritte), `server/anbieter.mjs` (Dienste), `server/schmiede.mjs` (Schnittstelle), `glutfall/src/schmiede.js`, `halle.js` und `tafel.js` (Oberfläche).

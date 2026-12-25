@@ -1,0 +1,27 @@
+// Duell und Bestenliste je Boss. Ein Kampf braucht einen Startschein vom Server: Niemand kann eine Zeit melden, die noch gar nicht vergangen ist.
+import crypto from 'node:crypto'; import fs from 'node:fs/promises'; import { mkdirSync, readFileSync } from 'node:fs'; import path from 'node:path'; import { rechne, werte } from '../glutfall/src/punkte.js';
+export const FEST = ['jens', 'mifuel', ...(() => { try { return JSON.parse(readFileSync(path.join(import.meta.dirname, '../glutfall/public/bosse/index.json'), 'utf8')).bosse.map(b => b.id); } catch { return []; } })()];
+const PFUI = /nazi|hitler|h[iu]tl3r|heilh|ss88|1488|nigg|neger|kanak|schwuchtel|fotze|hurens|arschloch|wichs|fick|fuck|cunt|rape|vergewalt|p[a@]edo|p[äa]do/;
+// Nur Buchstaben, Ziffern, Leerzeichen und Bindestrich: keine Links, keine Sonderzeichen
+export const name = s => { const n = String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{N} -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim(); return n.length >= 2 && !PFUI.test(n.toLowerCase().replace(/[ -]/g, '').replace(/0/g, 'o').replace(/3/g, 'e').replace(/4/g, 'a').replace(/1/g, 'i')) ? n : ''; };
+const LEER = () => ({ er: 0, ihr: 0, top: [] }), VIEL = 50;
+export class Punkte {
+  constructor({ lager, ort }) { this.lager = lager; this.dir = ort; this.C = new Map(); this.Q = new Map(); this.weg = new Map(); this.salz = crypto.randomBytes(32); mkdirSync(ort, { recursive: true }); }
+  datei(id) { return FEST.includes(id) ? path.join(this.dir, id + '.json') : this.lager.ort(id, 'punkte.json'); }
+  async offen(id) { if (FEST.includes(id)) return true; const b = await this.lager.lies(id); return !!b && b.stand === 'fertig' && !this.lager.marke(id, 'gesperrt'); }
+  // Frisch lesen, wenn das Pruefprogramm die Datei von aussen geaendert hat
+  async lies(id) { const f = this.datei(id), m = (await fs.stat(f).catch(() => null))?.mtimeMs || 0, c = this.C.get(id); if (c && c.m === m) return c.d; let d = LEER(); if (m) try { d = { ...d, ...JSON.parse(await fs.readFile(f, 'utf8')) }; } catch { console.error('Bestenliste unlesbar:', id); throw new Error('Bestenliste unlesbar'); } this.C.set(id, { m, d }); return d; }
+  // Aenderungen am selben Boss nacheinander, geschrieben wird ganz oder gar nicht
+  aendere(id, f) { const p = (this.Q.get(id) || Promise.resolve()).then(async () => { const d = structuredClone(await this.lies(id)), r = f(d), o = this.datei(id); await fs.writeFile(o + '.neu', JSON.stringify(d)); await fs.rename(o + '.neu', o); this.C.set(id, { m: (await fs.stat(o)).mtimeMs, d }); return r; }), q = p.catch(() => { }).then(() => { if (this.Q.get(id) === q) this.Q.delete(id); }); this.Q.set(id, q); return p; }
+  schein(o) { const t = Buffer.from(JSON.stringify({ ...o, n: crypto.randomBytes(9).toString('base64url') })).toString('base64url'); return t + '.' + crypto.createHmac('sha256', this.salz).update(t).digest('base64url'); }
+  // Jeder Schein gilt einmal
+  loese(s, art, id) { const [t, u] = String(s || '').split('.'), soll = crypto.createHmac('sha256', this.salz).update(t || '').digest(), ist = Buffer.from(u || '', 'base64url'); if (ist.length !== soll.length || !crypto.timingSafeEqual(ist, soll)) return null; const o = JSON.parse(Buffer.from(t, 'base64url')), jetzt = Date.now(); if (o.art !== art || o.id !== id || jetzt - o.ts > 2 * 36e5 || this.weg.has(o.n)) return null; this.weg.set(o.n, jetzt); if (this.weg.size > 5000) for (const [k, v] of this.weg) if (jetzt - v > 2 * 36e5) this.weg.delete(k); return o; }
+  start(id) { return { schein: this.schein({ art: 'kampf', id, ts: Date.now() }) }; }
+  platz(d, p) { return d.top.filter(e => e.p >= p).length + 1; }
+  zeige(d) { return { er: d.er, ihr: d.ihr, top: d.top.slice(0, 10).map(({ n, p, z, h, k }) => ({ n, p, z, h, k })) }; }
+  async ende(id, j) { const s = this.loese(j.schein, 'kampf', id); if (!s) return { c: 409, m: 'Dieser Kampf ist schon gezählt oder zu lange her.' }; const w = werte(j), um = (Date.now() - s.ts) / 1000; if (w.zeit > um + 4 || w.zeit < (w.sieg ? 45 : 3) || w.aus > w.zeit * 1.2) return { c: 422, m: 'Dieses Ergebnis passt nicht zur Uhr.' }; const r = rechne(w); return this.aendere(id, d => { if (j.gast !== true) d[w.sieg ? 'ihr' : 'er']++; /* ein Kampf zu viert zaehlt einmal */ const platz = this.platz(d, r.summe); return { ...this.zeige(d), punkte: r.summe, rang: r.rang, platz, ...(w.sieg && platz <= VIEL ? { beleg: this.schein({ art: 'name', id, ts: Date.now(), p: r.summe, z: w.zeit, h: w.helden, k: w.klasse }) } : {}) }; }); }
+  async trag(id, j) { const n = name(j.name); if (!n) return { c: 400, m: 'Bitte einen anderen Namen, 2 bis 14 Buchstaben oder Ziffern.' }; const s = this.loese(j.beleg, 'name', id); if (!s) return { c: 409, m: 'Dieses Ergebnis steht schon in der Liste oder ist zu lange her.' };
+    // Ein Geraet und ein Name haben je Boss nur ihre beste Zeile
+    const w = crypto.createHash('sha256').update(String(j.geraet || s.n).slice(0, 60) + '|' + n.toLowerCase()).digest('hex').slice(0, 12); return this.aendere(id, d => { const alt = d.top.find(e => e.w === w); if (!alt || alt.p < s.p) { d.top = [...d.top.filter(e => e !== alt), { n, p: s.p, z: s.z, h: s.h, k: s.k, w, ts: Date.now() }].sort((a, b) => b.p - a.p || a.ts - b.ts).slice(0, VIEL); } const i = d.top.findIndex(e => e.w === w); return { ...this.zeige(d), platz: i + 1 }; }); }
+  async alle(ids) { const o = {}; for (const id of ids) try { const d = await this.lies(id); o[id] = { er: d.er, ihr: d.ihr, best: d.top[0] ? { n: d.top[0].n, p: d.top[0].p } : null }; } catch { } return o; }
+}
