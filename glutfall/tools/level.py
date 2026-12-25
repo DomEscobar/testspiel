@@ -1,6 +1,6 @@
 # Schneidet Vorlauf weg, normalisiert Spitzen und schreibt MP3. level.py wavordner zielordner
 import sys,os,subprocess,numpy as np,glob
-I,O=sys.argv[1:3];TRIM={'swing1','swing2','swing3','swing4','hit1','hit2','hit3','hit4','step1','step2','step3','hurt','drink','grunt1','grunt2','bdeath','crit'}
+I,O=sys.argv[1:3];TRIM={'holz','hicks','swing1','swing2','swing3','swing4','hit1','hit2','hit3','hit4','step1','step2','step3','hurt','drink','grunt1','grunt2','bdeath','crit'}
 SOFT={'ding':-6,'scratch':-3,'tick':-9,'ok':-6,'step1':-5,'step2':-5,'step3':-5,'drink':-3,'heal':-3,'roll':-3}
 P=[]
 for f in sorted(glob.glob(I+'/*.wav')):

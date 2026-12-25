@@ -9,7 +9,7 @@
     "dev:glutfall": "vite -c glutfall/vite.config.js",
     "build": "vite build && vite build -c glutfall/vite.config.js",
     "start": "node server.mjs",
-    "test": "node --test test/sim.test.mjs glutfall/test/boss.test.mjs"
+    "test": "node --test test/sim.test.mjs glutfall/test/boss.test.mjs glutfall/test/mifuel.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

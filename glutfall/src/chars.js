@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { clone } from 'three/addons/utils/SkeletonUtils.js'; import { Actor, alignMocap } from './actor.js'; import { STANCE, BSTANCE } from './clips.js'; import { weapon, flask } from './weapons.js';
+import * as THREE from 'three'; import { clone } from 'three/addons/utils/SkeletonUtils.js'; import { Actor, alignMocap } from './actor.js'; import { STANCE, BSTANCE } from './clips.js'; import { weapon, flask } from './weapons.js'; import { MSTANCE } from './mifuel.js';
 export const CLASSES = [
   { id: 'wolf', name: 'Fenrik', title: 'Wolfsritter', w: 'gs', st: 'gs', glow: 0x4aa8ff, col: '#7fc0ff', H: 1.92, hp: 130, sta: 100, dmg: 34, spd: 1, atk: 1, cape: 0x1c2740, combo: ['gs1', 'gs2', 'gs3'], heavy: 'gsH', skill: 'sWave', sn: 'Mondsichel', sd: 'Schleudert eine Klingenwelle über den Boden.', cd: 9, bio: 'Großschwert. Schwere, weite Hiebe.', stats: [4, 3, 3] },
   { id: 'isra', name: 'Isra', title: 'Aschentänzerin', w: 'dual', st: 'dual', glow: 0xff3b2a, col: '#ff7a66', H: 1.74, hp: 112, sta: 120, dmg: 35, spd: 1.1, atk: 1.08, cape: 0x4a0f14, combo: ['du1', 'du2', 'du3', 'du4'], heavy: 'duH', skill: 'sDance', sn: 'Klingensturm', sd: 'Wirbelt durch den Gegner und trifft vielfach.', cd: 8, bio: 'Doppelklingen. Schnell, ausdauernd, zerbrechlich.', stats: [2, 5, 4] },
@@ -17,4 +17,14 @@ export function makeBoss(A) {
   if (!once.has(A.moc)) { once.add(A.moc); alignMocap(A.moc, actor.sk); }
   const g = actor.sk.root, w = new THREE.Group(), m = clone(A.mdl.sword.scene); m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } }); m.scale.setScalar(10.2); m.position.y = 3.05; const piv = new THREE.Group(); piv.rotation.y = Math.PI / 2; piv.add(m); w.add(piv); g.add(w); w.userData = { tip: 8.05, base: 2 };
   return { group: g, actor, sword: w, update(dt, vel) { actor.update(dt, vel); w.position.copy(actor.sk.wp); w.quaternion.copy(actor.sk.wq); } };
+}
+/* Mifuel: links immer ein Baumstamm-Handschuh, rechts erst Handschuh, dann der ganze Baum */
+const own = m => { m.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; } }); return m; };
+export function makeMifuel(A) {
+  const V = THREE.Vector3, sc = clone(A.mdl.mifuel.scene); sc.traverse(o => { if (o.isMesh) o.material = o.material.clone(); }); const actor = new Actor(sc, BH, A.moc, { stance: MSTANCE, carry: { g: [-.42, 1.14, .3], b: [-.25, .8, -.55], l: [.4, 1.1, .34], lb: [-.2, .95, -.2], two: 0, s: [8, 0, 0], hr: [0, 0, 0], n: [6, 0, 0], h: [0, -.02, 0] }, step: { thr: .3, dur: .4, hgt: .17 }, walk: 1.0, run: 3.6, br: 1.3, boss: 1, sway: 1, solve: { sep: .3 } });
+  if (!once.has(A.moc)) { once.add(A.moc); alignMocap(A.moc, actor.sk); } const g = actor.sk.root, w = new THREE.Group(), t = own(clone(A.mdl.tree.scene)); t.scale.setScalar(9.4); t.position.y = 3.35; w.add(t); g.add(w); w.userData = { tip: 7.7, base: 2.4 }; w.visible = false;
+  const gl = [1, -1].map(s => { const o = new THREE.Group(), m = own(clone(A.mdl.glove.scene)); m.scale.set(3.5, 3.5, 3.5 * s); m.position.y = 1.0; o.add(m); g.add(o); return o; }); const sk = actor.sk, Y = new V(), Z = new V(), X = new V(), M = new THREE.Matrix4();
+  // Handschuhachse folgt dem Unterarm, der Daumen der Hand
+  const put = (o, fa, ha, q, s) => { Y.copy(sk.P[ha]).sub(sk.P[fa]).normalize(); Z.set(0, 1, 0).applyQuaternion(q).multiplyScalar(s); Z.addScaledVector(Y, -Z.dot(Y)); if (Z.lengthSq() < .02) Z.set(0, 0, s).addScaledVector(Y, -Y.z * s); Z.normalize(); X.crossVectors(Y, Z); o.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); o.position.copy(sk.P[ha]); o.userData.y = (o.userData.y ??= new V()).copy(Y); };
+  return { group: g, actor, sword: w, gl, update(dt, vel) { actor.update(dt, vel); w.position.copy(sk.wp); w.quaternion.copy(sk.wq); put(gl[0], 8, 9, sk.wqL, 1); put(gl[1], 12, 13, sk.wq, -1); } };
 }
