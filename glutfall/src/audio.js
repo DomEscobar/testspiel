@@ -1,5 +1,5 @@
 // Ton: Busse, Hall, Raumklang, Musikwechsel, Absenken bei Sprache
-const SFX = ['swing1', 'swing2', 'swing3', 'swing4', 'hit1', 'hit2', 'hit3', 'hit4', 'crit', 'roll', 'step1', 'step2', 'step3', 'bstep', 'bswing', 'slam', 'roar', 'grunt1', 'grunt2', 'breath', 'boom', 'ignite', 'charge', 'stagger', 'bdeath', 'drink', 'hurt', 'bolt', 'heal', 'ok', 'tick', 'death', 'victory', 'beat', 'thud', 'hum', 'v_intro', 'v_p2', 'v_p3', 'v_die', 'v_win', 'm0', 'm1', 'm2', 'amb'];
+const SFX = ['swing1', 'swing2', 'swing3', 'swing4', 'hit1', 'hit2', 'hit3', 'hit4', 'crit', 'roll', 'step1', 'step2', 'step3', 'bstep', 'bswing', 'slam', 'roar', 'grunt1', 'grunt2', 'breath', 'boom', 'ignite', 'charge', 'stagger', 'bdeath', 'drink', 'hurt', 'bolt', 'heal', 'ok', 'tick', 'death', 'victory', 'beat', 'thud', 'hum', 'v_intro', 'v_p2', 'v_p3', 'v_die', 'v_win', 'v_psych', 'v_afk', 'v_rein', 'v_skill', 'v_boden', 'v_prost', 'v_drop', 'v_fake', 'scratch', 'ding', 'm0', 'm1', 'm2', 'amb'];
 const GAP = { bswing: .12, slam: .08, hit1: .03, step1: .05, step2: .05, step3: .05, bstep: .12, boom: .1 };
 export class Audio {
   constructor(set) { this.set = set; this.raw = {}; this.b = {}; this.mus = null; this.last = {}; this.pend = null; this.live = 0; }

@@ -13,7 +13,7 @@ c grunt1 grunt.mp3 .22 1.5 .8 "asetrate=44100*.85,aresample=44100"; c grunt2 gru
 c breath breath.mp3 0 4 .6; c boom boom.mp3 0 2.4 .8; c ignite ignite.mp3 0 2 .8; c charge charge.mp3 1.6 8 .85; c stagger stagger.mp3 0 2.6 .8; c bdeath bdeath.mp3 0 5 .85
 c drink drink.mp3 0 .6 5; c hurt hurt.mp3 0 .5 .8; c bolt bolt.mp3 0 1.7 .7; c heal heal.mp3 0 2.4 .9; c ok ok.mp3 0 1.2 .8; c death death.mp3 0 3.8 .9; c victory victory.mp3 0 4.8 .95
 V="asetrate=24000*.86,aresample=44100,bass=g=5:f=110,aecho=.85:.7:110|260:.28|.16"
-for v in "v_intro .25 14" "v_p2 .25 3.9" "v_p3 .13 5.2" "v_die .25 3.7" "v_win .15 3.8"; do set -- $v; ffmpeg -v error -y -ss $(z $2) -t $3 -i $I/$1.wav -af "$V,volume=1.5,alimiter=limit=.95:level=0" -ac 1 -ar 44100 $T/$1.wav & done
+for v in "v_intro .25 14" "v_p2 0 4.2" "v_p3 0 5.9" "v_die 0 2.9" "v_win 0 4.6" "v_psych 0 1.2" "v_afk 0 2.6" "v_rein 0 1.6" "v_skill 0 1.8" "v_boden 0 2.3" "v_prost 0 2.9" "v_drop 0 3.2" "v_fake 0 4.1"; do set -- $v; ffmpeg -v error -y -ss $(z $2) -t $3 -i $I/$1.wav -af "$V,volume=1.5,alimiter=limit=.95:level=0" -ac 1 -ar 44100 $T/$1.wav & done
 python3 -I $D/synth.py $T & wait; python3 -I $D/level.py $T $O
 # Endlosschleifen: Ende in den Anfang ueberblenden
 l(){ python3 -I $D/loop.py $I/$2 $O/$1.mp3 $3 $4 $5 $6 & }

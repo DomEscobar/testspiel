@@ -113,7 +113,7 @@ export class Stepper {
       const o = i ? 29 : 25, f = this.f[i], fr = lead ? c[o + 1] >= c[(i ? 25 : 29) + 1] ? 1 : .3 : 0, x = c[o] * S + (lead ? lead[1] * fr : 0), z = c[o + 1] * S + (lead ? lead[0] * fr : 0), up = Math.max(0, c[o + 2]) * S, wx = pos.x + x * cy + z * sy + (vel ? vel.x * this.dur * .6 : 0), wz = pos.z - x * sy + z * cy + (vel ? vel.z * this.dur * .6 : 0), wy = yaw + c[o + 3] * D2R;
       if (!this.init) { f.w.set(wx, 0, wz); f.yaw = wy; f.t = 1; }
       const dx = wx - f.w.x, dz = wz - f.w.z, dist = Math.hypot(dx, dz); let da = Math.atan2(Math.sin(wy - f.yaw), Math.cos(wy - f.yaw)); const other = this.f[1 - i];
-      if (up > .02 * S) { const k = Math.min(1, dt * 16); f.w.x += dx * k; f.w.z += dz * k; f.yaw += da * k; f.lift = up; f.air = true; f.t = 1; }
+      if (up > .02 * S || this.glide) { const k = Math.min(1, dt * 16); f.w.x += dx * k; f.w.z += dz * k; f.yaw += da * k; f.lift = up; f.air = true; f.t = 1; }
       else { if (f.air) { f.air = false; f.lift = 0; this.on?.(i, 1.6, f.w); }
         if (f.t >= 1 && (dist > this.thr || Math.abs(da) > .5) && (other.t >= 1 || other.t > .75 || dist > this.thr * 6)) { f.t = 0; f.a.copy(f.w); f.ya = f.yaw; f.big = Math.min(1.5, .5 + dist / this.thr * .4); }
         if (f.t < 1) { const p = f.t; f.t = Math.min(1, f.t + dt / this.dur * (dist > this.thr * 4 ? 1.7 : 1)); const u = f.t * f.t * (3 - 2 * f.t); f.w.x = f.a.x + (wx - f.a.x) * u; f.w.z = f.a.z + (wz - f.a.z) * u; f.yaw = f.ya + Math.atan2(Math.sin(wy - f.ya), Math.cos(wy - f.ya)) * u; f.lift = Math.sin(Math.PI * f.t) * this.hgt * f.big; if (f.t >= 1 && p < 1) { f.lift = 0; this.on?.(i, f.big, f.w); } } else f.lift = 0; }

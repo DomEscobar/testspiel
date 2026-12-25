@@ -87,10 +87,12 @@ export class Hero {
   dispose() { this.m.group.removeFromParent(); this.cape.dispose(); for (const k of [0, 1]) { const t = this.g.fx.trails.get(this.id + k); if (t) { t.kill(); this.g.fx.trails.delete(this.id + k); } } }
 }
 /* ---------- KI-Gefaehrte: weicht angesagten Treffern aus, schlaegt in Luecken, heilt, hilft auf ---------- */
+const c0 = v => v.st === 'atk' && v.atk === 'afk' && v.t > .5 && v.t < 4.6; // Koeder: nicht anfassen
 export class Brain {
   constructor(h, skill = .8) { this.h = h; this.k = skill; this.side = Math.random() < .5 ? -1 : 1; this.t = 0; this.think = 0; this.re = {}; }
   input(dt, g) {
     const h = this.h, B = g.bv, I = { mx: 0, mz: 0, press: {}, target: null }; if (!B || !h.alive) return I; this.t += dt; const v = B.view, dx = v.x - h.pos.x, dz = v.z - h.pos.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d; I.target = { x: v.x, z: v.z }; if (!B.active) { const w = h.home; if (w) { const q = Math.hypot(w.x - h.pos.x, w.z - h.pos.z); if (q > .6) { I.mx = (w.x - h.pos.x) / q; I.mz = (w.z - h.pos.z) / q; } } return I; }
+    if (c0(v)) { if (this.nk !== v.seq) { this.nk = v.seq; this.nv = Math.random() < .08; } if (!this.nv) { if (d < 9) { I.mx = -nx; I.mz = -nz; } else if (h.hp < h.max * .85 && h.fl > 1 && h.st === 'free') I.press.drink = true; return I; } }
     const c = B.clip, atk = v.st === 'atk' && c?.hits, reach = h.C.w === 'spear' ? 3.2 : h.C.w === 'dual' ? 2.2 : 2.7; const go = (x, z, s) => { I.mx = x; I.mz = z; I.sprint = s; };
     const press = (k, key) => { if (this.re[k] === key) return false; this.re[k] = key; if (Math.random() > this.k) return false; I.press[k] = true; return true; };
     if (atk) for (let i = 0; i < c.hits.length; i++) { const H = c.hits[i], lead = H.t[0] - v.t, key = v.seq + ':' + i; if ((H.p || 0) > v.ph) continue; const near = H.k === 'sword' ? d < 12.5 : H.k === 'foot' ? d < 6 : H.k === 'circle' ? d < (H.at || 0) + H.r + 2 : false;

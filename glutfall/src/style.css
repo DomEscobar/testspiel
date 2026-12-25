@@ -49,3 +49,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .cine.touch .subt, .touch .cine .subt, .touch.cine .subt, .cine .touch .subt { bottom: 3.4vh; }
 @media (max-height: 500px) { .logo { font-size: clamp(38px, 7vw, 60px); line-height: 1; } .logo br { display: none; } }
+.ach { position: absolute; z-index: 6; right: max(26px, env(safe-area-inset-right)); top: 24px; display: flex; gap: 13px; align-items: center; padding: 11px 20px 12px 14px; max-width: min(380px, 60vw); background: linear-gradient(90deg, #17100ef2, #100c0be6); border-bottom: 2px solid var(--gold); pointer-events: none; opacity: 0; transform: translateX(30px); transition: opacity .25s, transform .35s cubic-bezier(.2, .9, .3, 1); }
+.ach.on { opacity: 1; transform: none; } .ach i { flex: none; width: 34px; height: 34px; color: var(--gold); } .ach i svg { width: 100%; height: 100%; } .ach small { display: block; font-size: 13px; color: var(--gold); } .ach b { display: block; font: 600 22px/1.1 var(--head); color: #fbeedd; } .ach span { font-size: 15px; color: #cfc3b6; }
+.touch .ach { right: 84px; top: 10px; } @media (prefers-reduced-motion: reduce) { .ach { transition: opacity .2s; transform: none; } }
