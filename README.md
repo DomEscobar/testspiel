@@ -75,7 +75,7 @@ Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos
 
 **Ausprobieren ohne Kosten:** `npm run build && npm run schmiede:test`, dann `http://localhost:8080/glutfall/`. Im Testmodus wird nichts abgebucht, Körper und Stimme kommen von Detlef. Ohne Spielserver (GitHub Pages, Artifact) zeigt die Schmiede eine Vorführung.
 
-**Echt betreiben:** `npm start` auf einem Server mit HTTPS davor und installiertem `ffmpeg`. Die Schmiede bleibt geschlossen, bis alles da ist (der Server nennt beim Start, was fehlt):
+**Echt betreiben:** am einfachsten mit Docker, siehe „Auf dem VPS“. Ohne Docker: `npm ci && npm run build && npm start` mit Node 22, HTTPS davor und installiertem `ffmpeg`. Die Schmiede bleibt geschlossen, bis alles da ist (der Server nennt beim Start, was fehlt):
 
 | Variable | Wofür |
 | --- | --- |
@@ -88,6 +88,28 @@ Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos
 | `KOSTENDECKEL`, `TAGESBUDGET`, `VORSCHAUEN` | Höchstens 1,50 $ je Boss, 25 $ am Tag für kostenlose Vorschauen, eine offene Vorschau je Anschluss und Tag |
 | `ZAHLARTEN` | Stripe-Zahlarten, Standard `card` (samt Apple Pay und Google Pay), z. B. `card,paypal`. Nur sofortige Arten nehmen |
 | `HINTER_PROXY=1` | Nur setzen, wenn ein eigener Proxy davor `x-forwarded-for` setzt |
+
+### Auf dem VPS
+
+Nötig sind Docker mit Compose, etwa 2 GB Arbeitsspeicher, 10 GB Platz und eine (Sub-)Domain, deren DNS-Eintrag auf den VPS zeigt.
+
+```sh
+git clone https://github.com/domescobar/testspiel.git && cd testspiel
+cp .env.beispiel .env && chmod 600 .env    # DOMAIN eintragen, TESTMODUS=1 zuerst stehen lassen
+docker compose --profile https up -d --build
+```
+
+Das startet das Spiel und Caddy mit automatischem Zertifikat, die Ports 80 und 443 müssen frei und offen sein. Läuft dort schon ein Webserver, `--profile https` weglassen und ihn auf `127.0.0.1:8080` leiten (Vorlage: `deploy/nginx.conf`, anderer Port über `LOKALER_PORT`).
+
+1. Im Testmodus unter `https://DOMAIN/glutfall/` einen Boss durchspielen.
+2. Schlüssel in `.env` eintragen (Stripe zuerst mit Testschlüsseln), `TESTMODUS=` leeren, den `up`-Befehl wiederholen.
+3. `docker compose exec spiel node server/startklar.mjs` prüft alle Zugänge, kostet nichts und nennt, was fehlt.
+4. Einen Boss mit Stripes Testkarte `4242 4242 4242 4242` kaufen. Bild, Modell und Stimme kosten dabei echtes Guthaben, rund 0,90 $.
+5. Echte Stripe-Schlüssel samt eigenem Webhook-Geheimnis eintragen, `up` und Prüfung wiederholen.
+
+Im Alltag: Update mit `git pull` und demselben `up`-Befehl, Protokoll mit `docker compose logs -f spiel`, Freigaben mit `docker compose exec spiel node server/pruefen.mjs`. Sicherung täglich: `docker compose exec -T spiel tar cz -C /daten . > bosse-$(date +%F).tgz`. Die Sicherung enthält Bilder echter Personen: geschützt ablegen und alte Stände löschen.
+
+### Ablauf und Freigabe
 
 Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück, ebenso jede Zahlung, zu der kein offener Boss gehört. Auf dem Server wird das Foto gelöscht, sobald die Vorschau steht. Der Bilddienst bewahrt hochgeladene Dateien nach eigenen Angaben sieben Tage auf und löscht sie dann selbst, früher geht es dort nicht; das gehört in die Datenschutzerklärung. Nicht gekaufte Entwürfe verschwinden nach fünf Tagen.
 

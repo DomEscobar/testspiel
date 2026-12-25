@@ -1,0 +1,5 @@
+{$DOMAIN} {
+	encode zstd gzip
+	redir / /glutfall/
+	reverse_proxy spiel:8080
+}

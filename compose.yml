@@ -1,0 +1,29 @@
+# docker compose up -d --build                      Spiel auf 127.0.0.1:8080, eigener Webserver davor
+# docker compose --profile https up -d --build      dazu Caddy mit automatischem Zertifikat auf 80 und 443
+name: bossschmiede
+services:
+  spiel:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BASIS_URL: https://${DOMAIN:?DOMAIN fehlt in .env}
+      DATEN: /daten
+      PORT: 8080
+      HINTER_PROXY: 1
+    ports: ["127.0.0.1:${LOKALER_PORT:-8080}:8080"]
+    volumes: ["daten:/daten"]
+    logging: { options: { max-size: 10m, max-file: "3" } }
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [spiel]
+volumes:
+  daten:
+  caddy:
