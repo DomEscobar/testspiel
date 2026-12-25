@@ -9,22 +9,24 @@
     "dev:glutfall": "vite -c glutfall/vite.config.js",
     "build": "vite build && vite build -c glutfall/vite.config.js",
     "start": "node server.mjs",
-    "test": "node --test test/sim.test.mjs glutfall/test/boss.test.mjs glutfall/test/mifuel.test.mjs"
+    "test": "node --test test/sim.test.mjs glutfall/test/*.test.mjs server/test/*.test.mjs",
+    "schmiede:test": "TESTMODUS=1 node server.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/cormorant-sc": "^5.3.1",
     "three": "^0.188.0",
     "trystero": "^0.27.0",
-    "ws": "^8.23.4"
-  },
-  "devDependencies": {
+    "ws": "^8.23.4",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
-    "sharp": "^0.35.6",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
     "vite": "^8.4.6"
   }
 }

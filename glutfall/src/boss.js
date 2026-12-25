@@ -1,8 +1,8 @@
 // Gehirn und Regeln der Bosse. Ohne Browser lauffaehig, nur der Host rechnet.
-import { KIND, KINDS, ATK } from './bosse.js'; import { rootAt } from './pose.js'; import { flugPos } from './mifuel.js'; export { ATK };
+import { KIND, kennt, ATK } from './bosse.js'; import { rootAt } from './pose.js'; import { flugPos } from './mifuel.js'; export { ATK };
 export const FAKE = .12, ARENA = 35, SC = 11 / 1.8, wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Boss {
-  constructor(n = 1, rnd = Math.random, kind = 'jens') { this.kind = KINDS.includes(kind) ? kind : 'jens'; const K = KIND[this.kind]; this.A = K.A; this.C = K.C; this.n = n; this.rnd = rnd; this.max = Math.round(5200 * (1 + .9 * (n - 1))); this.pmax = Math.round(150 * (1 + .55 * (n - 1))); this.reset(); }
+  constructor(n = 1, rnd = Math.random, kind = 'jens') { this.kind = kennt(kind) ? kind : 'jens'; const K = KIND[this.kind]; this.A = K.A; this.C = K.C; this.base = K.base; this.tempo = K.tempo; this.n = n; this.rnd = rnd; this.max = Math.round(5200 * K.zaeh * (1 + .9 * (n - 1))); this.pmax = Math.round(150 * (1 + .55 * (n - 1))); this.reset(); }
   reset() { this.pmax = Math.round(150 * (1 + .55 * (this.n - 1))); Object.assign(this, { x: 0, z: -9, yaw: 0, hp: this.max, ph: 1, st: 'sleep', atk: 'intro', t: 0, seq: 0, poise: 0, pt: 0, tgt: null, vx: 0, vz: 0, wait: 0, cds: {}, last: '', chain: 0, crys: [], ult: 0, ev: [], threat: {}, crit: {}, time: 0, side: 1, sideT: 0, faked: false, downs: 0 }); }
   emit(...e) { this.ev.push(e); }
   start(name, st = 'atk') { this.st = st; this.atk = name; this.t = 0; this.seq++; this.leapV = null; this.raind = false; const c = this.C[name]; this.clip = c; this.vx = this.vz = 0; if (this.A[name]) { this.cds[name] = this.A[name].cd * (this.ph === 3 ? .8 : 1); this.last = name; } }
@@ -40,13 +40,13 @@ export class Boss {
       if (c.pkg && t > c.pkg && !this.raind) { this.raind = true; if (p) this.emit('rain', [[p.x + (p.vx || 0) * .4, p.z + (p.vz || 0) * .4, 1.15], [p.x + (p.vx || 0) * 1.1, p.z + (p.vz || 0) * 1.1, 1.95]].map(m => m.map(v => +v.toFixed(1)))); }
       if (c.bait && t > c.bait[1] && t - dt <= c.bait[1]) { if (c.flop) { this.poise = 0; this.start('flop', 'stagger'); this.emit('troll', 'wach'); return; } this.poise += this.pmax * .4; this.pt = 5; this.emit('troll', 'wach'); if (this.poise >= this.pmax) { this.poise = 0; this.start('stagger', 'stagger'); this.emit('stagger'); return; } }
       if (c.link && t >= c.link && this.chain > 0) { const nx = (A.nx || []).filter(k => { const d = p ? Math.hypot(p.x - this.x, p.z - this.z) : 99; const N = this.A[k]; return N.p <= this.ph && !(N.q < this.ph) && d >= N.r[0] - 1 && d <= N.r[1] + 2; }); this.chain--; if (nx.length) { this.start(nx[this.rnd() * nx.length | 0]); return; } this.chain = 0; }
-      if (t >= c.d - .12) { this.st = 'idle'; this.wait = (this.ph === 1 ? .9 : this.ph === 2 ? .6 : .35) * (.5 + this.rnd()); this.tgt = null; } return;
+      if (t >= c.d - .12) { this.st = 'idle'; this.wait = (this.ph === 1 ? .9 : this.ph === 2 ? .6 : .35) * (.5 + this.rnd()) / this.tempo; this.tgt = null; } return;
     }
     // idle: Ziel suchen, heranwalzen, umkreisen, angreifen
     if (!p) { p = P.length ? this.pick(P) : null; this.tgt = p?.id ?? null; } if (!p) { this.vx = this.vz = 0; return; }
     const dn = players.length - P.length; if (dn > this.downs && (this.cds.tpose || 0) <= 0) { this.downs = dn; this.start('tpose'); return; } this.downs = dn;
     const d = Math.hypot(p.x - this.x, p.z - this.z), rate = 1.25 + this.ph * .15; this.turn(dt, p, rate); this.wait -= dt; if ((this.sideT -= dt) < 0) { this.sideT = 1.5 + this.rnd() * 2; this.side = this.rnd() < .5 ? -1 : 1; }
-    let f = d > 11 ? 1 : d < 5 ? -.35 : .25, s = d < 14 ? this.side * .45 : 0; if (this.kind === 'mifuel') s += Math.sin(this.time * 2.1) * (.3 + .12 * this.ph); const v = (5.4 + this.ph * .8) * (d > 16 ? 1.5 : 1), tx = (Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * v, tz = (Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * v, k = Math.min(1, dt * 2.5); this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; mv(this.vx * dt, this.vz * dt);
+    let f = d > 11 ? 1 : d < 5 ? -.35 : .25, s = d < 14 ? this.side * .45 : 0; if (this.base === 'mifuel') s += Math.sin(this.time * 2.1) * (.3 + .12 * this.ph); const v = (5.4 + this.ph * .8) * (d > 16 ? 1.5 : 1) * this.tempo, tx = (Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * v, tz = (Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * v, k = Math.min(1, dt * 2.5); this.vx += (tx - this.vx) * k; this.vz += (tz - this.vz) * k; mv(this.vx * dt, this.vz * dt);
     if (this.wantUlt || this.ph === 3 && this.ult === 1 && this.hp < this.max * .15) { this.wantUlt = false; this.ult++; this.spawned = false; this.start('channel', 'channel'); return; }
     if (this.wait <= 0) { const a = this.choose(p); if (a) { this.chain = this.rnd() < [.45, .7, .85][this.ph - 1] ? 1 + (this.ph > 1 && this.rnd() < .5 ? 1 : 0) + (this.ph === 3 ? 1 : 0) : 0; this.start(a); } else this.wait = .15; }
     if (p.heal && d > 7 && (this.cds.prost || 0) <= 0 && this.rnd() < dt * 4) { this.chain = 0; this.start('prost'); return; }
@@ -63,7 +63,7 @@ export const spot = (B, h) => { const s = Math.sin(B.yaw), c = Math.cos(B.yaw), 
 export const lineAngles = (seq, n, w) => Array.from({ length: n }, (_, i) => seq * 1.7 + (i + (w ? .5 : 0)) / n * Math.PI * 2);
 /* B {x,z,yaw,atk,t,seq,ph,kind}, geo {sword:[a,b,pa,pb], fL/fR:[jetzt, vorher], foot, head, aim}, h {x,y,z} -> Trefferliste [index, schaden, art, richtung] */
 export function hitsOn(B, geo, h, mem) {
-  const c = KIND[B.kind || 'jens'].C[B.atk]; if (!c?.hits) return null; for (let i = 0; i < c.hits.length; i++) {
+  const c = (KIND[B.kind] || KIND.jens).C[B.atk]; if (!c?.hits) return null; for (let i = 0; i < c.hits.length; i++) {
     const H = c.hits[i], t = B.t; if (t < H.t[0] || t > H.t[1] || (H.p || 0) > B.ph) continue; const key = B.seq + ':' + i; if (mem.has(key)) continue; const mid = { x: h.x, y: h.y + .9, z: h.z }; let hit = false, sx = B.x, sz = B.z;
     if (H.k === 'sword') { const [a, b, pa, pb] = geo.sword; for (let u = 0; u <= 3 && !hit; u++) { const k = u / 3, l = (p, q) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k }); hit = segDist(mid, l(pa, a), l(pb, b)) < (geo.r ?? 1.45); } }
     else if (H.k === 'faust') { const [a, b] = geo['f' + H.h] || []; if (a && Math.min(a.y, b.y) < 3.4) { const q = { x: mid.x, y: 0, z: mid.z }; hit = h.y < 3 && segDist(q, { x: a.x, y: 0, z: a.z }, { x: b.x, y: 0, z: b.z }) < (H.r ?? 1.9); } }

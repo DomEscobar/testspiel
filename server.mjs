@@ -1,10 +1,12 @@
 // Spielserver: liefert dist/ aus und leitet Nachrichten innerhalb eines Raums weiter (max. 4 Spieler).
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws'; import { schmiede } from './server/schmiede.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'dist'), PORT = +process.env.PORT || 8080, rooms = new Map();
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.png': 'image/png' };
+const S = schmiede(); if (S.test) console.log('Boss-Schmiede im TESTMODUS: nichts wird abgebucht, Koerper und Stimme kommen von Detlef'); else if (!S.offen) console.log('Boss-Schmiede geschlossen. Es fehlt: ' + S.fehlt.join(', '));
 const srv = http.createServer((q, r) => {
   let p; try { p = decodeURIComponent(new URL(q.url, 'http://x').pathname); } catch { r.writeHead(400).end(); return; }
   if (p === '/healthz') { r.writeHead(200, { 'content-type': 'text/plain' }).end('dicke-luft'); return; }
+  if (p.startsWith('/api/')) { S.bearbeite(q, r, p); return; }
   if (p === '/glutfall') { r.writeHead(302, { location: '/glutfall/' }).end(); return; }
   const f = path.normalize(path.join(ROOT, p.endsWith('/') ? p + 'index.html' : p)); if (!f.startsWith(ROOT + path.sep)) { r.writeHead(403).end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404).end('404'); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': /^\/(glutfall\/)?assets\//.test(p) ? 'public,max-age=31536000,immutable' : 'no-cache' }).end(d); });
