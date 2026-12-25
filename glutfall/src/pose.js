@@ -121,3 +121,7 @@ export class Stepper {
   }
   out() { return this.f.map(f => ({ p: f.p, yaw: f.y, pitch: f.pitch })); }
 }
+
+// Ganze Drehungen: Die Haende stehen im Koerperraum, darum dreht sich der ganze Riese und nicht nur die Huefte
+export const spinKeys = (d, keys) => { const S = []; let p = 0; for (const k of keys) { if (k.hr && k.hr[1] >= 40) { if (!S.length) S.push([p, 0]); S.push([k.t, k.hr[1]]); k.hr = [k.hr[0], 0, k.hr[2]]; } p = k.t; } S.push([d, 360]); return S; };
+export const spinAt = (S, t) => { if (!S || t <= S[0][0]) return 0; for (let i = 1; i < S.length; i++) if (t < S[i][0]) { const [a, x] = S[i - 1], [b, y] = S[i]; return (x + (y - x) * (t - a) / (b - a)) * Math.PI / 180; } return 0; };
