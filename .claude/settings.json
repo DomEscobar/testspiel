@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "conceptual-smooth-rigging": {
+      "source": {
+        "source": "github",
+        "repo": "gokayfem/conceptual-smooth-rigging",
+        "ref": "v0.1.0"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "conceptual-smooth-rigging@conceptual-smooth-rigging": true
+  }
+}
