@@ -71,7 +71,7 @@ Aufbau: `src/boss.js` ist das Gehirn des Bosses und läuft nur beim Raumöffner,
 
 ## Boss-Schmiede
 
-Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos, der fertige Boss kostet 3 €. Ein Boss ist eine geprüfte Datendatei (`glutfall/src/spec.js`) plus Modell und Stimme, es entsteht nie neuer Code.
+Foto und Text hochladen, mehr nicht: Claude erfindet daraus Name, Waffe, sechs eigene Angriffe, Haltung, Laufweise, Wurfgegenstand, Arena und Sprüche. Den Entwurf sieht man kostenlos, mit einem Knopf wird er für 3 € gebaut. Ein Boss ist eine geprüfte Datendatei (`glutfall/src/spec.js`) plus Modell, Waffe und Stimme, es entsteht nie neuer Code. Eigene Angriffe sind kurze Partituren aus Geste, Takt und Wirkung (`glutfall/src/eigenart.js`), Schaden und Vorwarnung rechnet immer das Spiel.
 
 **Ausprobieren ohne Kosten:** `npm run build && npm run schmiede:test`, dann `http://localhost:8080/glutfall/`. Im Testmodus wird nichts abgebucht, Körper und Stimme kommen von Detlef. Ohne Spielserver (GitHub Pages, Artifact) zeigt die Schmiede eine Vorführung.
 
@@ -79,13 +79,13 @@ Ein Foto und ein paar Sätze werden zu einem spielbaren Boss: Vorschau kostenlos
 
 | Variable | Wofür |
 | --- | --- |
-| `WAVESPEED_API_KEY` | Bild, 3D-Körper, Skelett, Stimme (rund 0,80 $ je Boss) |
-| `CLAUDE_MODELL`, Claude-Zugang | Prüft Foto und Text, schreibt den Entwurf, liest geänderte Texte vor dem Kauf noch einmal. Auf dem Server `ANTHROPIC_API_KEY` |
+| `WAVESPEED_API_KEY` | Bild, 3D-Körper, Skelett, Waffe, Stimme (rund 1 $ je Boss) |
+| `CLAUDE_MODELL`, Claude-Zugang | Prüft Foto und Text, schreibt den Entwurf. Auf dem Server `ANTHROPIC_API_KEY` |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Kasse. Webhook auf `/api/kasse`, Ereignisse `checkout.session.completed` und `checkout.session.async_payment_succeeded` |
 | `BASIS_URL` | Adresse des Spiels, z. B. `https://spiel.example` |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL`, `AGB_URL` | Pflichtangaben, vorher rechtlich prüfen lassen |
 | `DATEN` | Ablage der Bosse, Standard `daten/`. Dauerhaften Speicher nehmen und sichern |
-| `KOSTENDECKEL`, `TAGESBUDGET`, `VORSCHAUEN` | Höchstens 1,50 $ je Boss, 25 $ am Tag für kostenlose Vorschauen, eine offene Vorschau je Anschluss und Tag |
+| `KOSTENDECKEL`, `TAGESBUDGET`, `VORSCHAUEN` | Höchstens 1,50 $ je Boss, dazu höchstens 0,44 $ für seine Waffe, 25 $ am Tag für kostenlose Vorschauen, zwei Entwürfe je Anschluss und Tag |
 | `ZAHLARTEN` | Stripe-Zahlarten, Standard `card` (samt Apple Pay und Google Pay), z. B. `card,paypal`. Nur sofortige Arten nehmen |
 | `HINTER_PROXY=1` | Nur setzen, wenn ein eigener Proxy davor `x-forwarded-for` setzt |
 
@@ -104,14 +104,14 @@ Das startet das Spiel und Caddy mit automatischem Zertifikat, die Ports 80 und 4
 1. Im Testmodus unter `https://DOMAIN/glutfall/` einen Boss durchspielen.
 2. Schlüssel in `.env` eintragen (Stripe zuerst mit Testschlüsseln), `TESTMODUS=` leeren, den `up`-Befehl wiederholen.
 3. `docker compose exec spiel node server/startklar.mjs` prüft alle Zugänge, kostet nichts und nennt, was fehlt.
-4. Einen Boss mit Stripes Testkarte `4242 4242 4242 4242` kaufen. Bild, Modell und Stimme kosten dabei echtes Guthaben, rund 0,90 $.
+4. Einen Boss mit Stripes Testkarte `4242 4242 4242 4242` kaufen. Bild, Modell und Stimme kosten dabei echtes Guthaben, rund 1,10 $.
 5. Echte Stripe-Schlüssel samt eigenem Webhook-Geheimnis eintragen, `up` und Prüfung wiederholen.
 
 Im Alltag: Update mit `git pull` und demselben `up`-Befehl, Protokoll mit `docker compose logs -f spiel`, Freigaben mit `docker compose exec spiel node server/pruefen.mjs`. Sicherung täglich: `docker compose exec -T spiel tar cz -C /daten . > bosse-$(date +%F).tgz`. Die Sicherung enthält Bilder echter Personen: geschützt ablegen und alte Stände löschen.
 
 ### Ablauf und Freigabe
 
-Ablauf: Prüfung → Bild → Kauf → Körper, Skelett, Stimme → Probekampf → fertig. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück, ebenso jede Zahlung, zu der kein offener Boss gehört. Auf dem Server wird das Foto gelöscht, sobald die Vorschau steht. Der Bilddienst bewahrt hochgeladene Dateien nach eigenen Angaben sieben Tage auf und löscht sie dann selbst, früher geht es dort nicht; das gehört in die Datenschutzerklärung. Nicht gekaufte Entwürfe verschwinden nach fünf Tagen.
+Ablauf: Prüfung und Entwurf → Bild → Kauf → Körper, Skelett, Waffe, Stimme → Probekampf → fertig. Den Probekampf muss schon der Entwurf bestehen, sonst wird er vor dem Kauf angepasst. Misslingt nur die Waffe, kämpft der Boss mit der nächstbesten gebauten Form. Jeder Auftrag wird vor dem Warten gespeichert, ein Neustart baut weiter und zahlt nicht doppelt. Misslingt ein Boss, geht das Geld automatisch zurück, ebenso jede Zahlung, zu der kein offener Boss gehört. Auf dem Server wird das Foto gelöscht, sobald die Vorschau steht. Der Bilddienst bewahrt hochgeladene Dateien nach eigenen Angaben sieben Tage auf und löscht sie dann selbst, früher geht es dort nicht; das gehört in die Datenschutzerklärung. Nicht gekaufte Entwürfe verschwinden nach fünf Tagen.
 
 Öffentliche Bosse erscheinen erst nach Freigabe: `node server/pruefen.mjs` zeigt die Warteschlange, `node server/pruefen.mjs freigeben <kennung>` gibt frei, `sperren` nimmt weg, `entsperren` gibt nach einer Prüfung wieder frei. Nach drei Meldungen oder wenn sich die abgebildete Person meldet, ist ein Boss sofort gesperrt. Private Bosse sieht niemand durch, ihre Texte prüft nur Claude.
 
