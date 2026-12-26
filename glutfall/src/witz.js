@@ -11,6 +11,11 @@ export const ACH = {
   nase: ['Nasenlos', 'Deine Nase hat jetzt er'], riech: ['Der richtige Riecher', 'Nase zurückgeprügelt'], flug: ['Rückläufer', 'Vom fliegenden Handschuh erwischt'], stuetze: ['Falsche Hilfsbereitschaft', 'Einen Wankenden gestützt. Mit der Waffe.'], flop: ['Schwerkraft gewinnt', 'Gewartet, bis er von selbst umfiel'], doppelt: ['Zu tief ins Glas geschaut', 'Drei Mifuels gesehen, den echten verpasst'], bombe: ['Platz genommen', 'Als Sitzkissen gedient'], saft: ['Mit Kohlensäure', 'Beim Trinken erwischt'],
   fair: ['Fair Play', 'Einen Wehrlosen verschont'], unfair: ['Fair Play', 'Nase weg, Erfolg weg', 'Erfolg entzogen'], holz: ['Forstwirt', 'Mifuel gefällt. Bitte neu aufforsten.'],
 };
+// Beim ersten Mal erklaert: nur Angriffe, denen man anders ausweicht als mit einer Rolle
+export const HINWEIS = {
+  stempel: 'Leuchtende Felder meiden. Danach tauschen sie', frist: 'Spring über den Strahl', fristlos: 'Dunkles Feld suchen und über den Strahl springen', antrag: 'Lauf durch die Lücke', nummer: 'Der Kreis folgt dir. Erst weg, wenn er stehen bleibt', weg: 'Er taucht hinter dir auf',
+  walze: 'Spring über den Stamm', kreisel: 'Lauf weg, bis ihm schwindlig wird. Dann drauf', golf: 'Bleib nicht stehen, gleich kommt etwas runter',
+};
 export const LOAD = ['Särge werden vorgewärmt …', 'Testamente werden gespeichert …', 'Kopfhörer werden geladen …', 'Eure Chancen werden berechnet … oh.', 'Grabsteine werden graviert …', 'Bäume werden gewarnt …'];
 export const GRAVE = ['Der Bestatter gibt ab vier Personen Rabatt.', 'Immerhin ist die Arena jetzt beheizt.', 'Nächstes Mal vielleicht ausweichen. Nur so eine Idee.', 'Die Hinterbliebenen bitten um Diskretion.', 'Innen noch rosa, aber das wird.'];
 export const pickOne = L => L[Math.random() * L.length | 0];

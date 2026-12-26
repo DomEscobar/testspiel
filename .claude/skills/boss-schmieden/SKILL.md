@@ -16,7 +16,7 @@ Ein Boss ist eine geprüfte Datendatei plus Modell und Stimme. Es entsteht kein 
 
 ## Ablauf
 
-1. Foto ansehen und den Entwurf selbst schreiben: `entwurf.json` mit `boss` (Felder wie in `glutfall/public/bosse/detlef/boss.json`) und `kostuem` (Englisch, höchstens 90 Wörter, keine Waffe, kein Umhang). Waffe, Level und Sprüche aus konkreten Eigenheiten ableiten. Der Boss nimmt sich todernst.
+1. Foto ansehen und den Entwurf selbst schreiben: `entwurf.json` mit `boss` (Felder wie in `glutfall/public/bosse/detlef/boss.json`) und `kostuem` (Englisch, höchstens 90 Wörter, keine Waffe, kein Umhang). Waffe, Level und Sprüche aus konkreten Eigenheiten ableiten. Der Boss nimmt sich todernst. Der Stil entscheidet, wie er kämpft: `klinge` jagt mit weiten Hieben und Finten, `faust` klebt am Gegner, torkelt und kreiselt, `amt` hält Abstand und macht die Arena selbst gefährlich. Nimm den, der zur Person passt, und wechsle ab.
 2. `node tools/schmiede.mjs vorschau foto.jpg "Text" entwurf.json`, danach `p.webp` im genannten Ordner ansehen: Person wiederzuerkennen, Arme 45 Grad weg vom Körper, leere Hände, Füße im Bild? Zeigen und Freigabe holen.
 3. `node tools/schmiede.mjs bauen <kennung>` dauert rund sechs Minuten. Bricht es ab, denselben Befehl noch einmal: Laufende Aufträge werden weiterverfolgt, nicht neu bezahlt.
 4. Nur wenn der Boss mit dem Spiel ausgeliefert werden soll: `node tools/schmiede.mjs einbauen <kennung> <kurzname>`, dann `npm test`.

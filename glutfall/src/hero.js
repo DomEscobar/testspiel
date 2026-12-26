@@ -1,5 +1,5 @@
 // Held: Zustandsmaschine, Ausdauer, Treffer. Eigener Spieler und KI-Gefaehrten rechnen hier, fremde Spieler werden nachgezeichnet.
-import * as THREE from 'three'; import { HERO, bodyClip } from './clips.js'; import { rootAt } from './pose.js'; import { makeHero } from './chars.js'; import { juice, veil } from './world.js'; import { Cape } from './cloth.js'; import { ARENA, hitsOn } from './boss.js'; import { flugPos } from './mifuel.js'; import { WAFFE } from './wucht.js';
+import * as THREE from 'three'; import { HERO, bodyClip } from './clips.js'; import { rootAt } from './pose.js'; import { makeHero } from './chars.js'; import { juice, veil } from './world.js'; import { Cape } from './cloth.js'; import { ARENA, hitsOn } from './boss.js'; import { feld, FELD, zeiger, luecke, wandR, flieger, rollR, lokal } from './gefahr.js'; import { flugPos } from './mifuel.js'; import { WAFFE } from './wucht.js';
 const V = THREE.Vector3, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), cl = (x, a, b) => Math.max(a, Math.min(b, x)), _a = new V(), _b = new V(), _c = new V(), _d = new V(), ZERO = { x: 0, z: 0 };
 export const ROLL = { d: .62, L: 4.4, i: [.03, .43] }, FALL0 = 31, FLASKS = 4, G = 19, REVT = 2.6;
 const NAMES = Object.keys(HERO), SHORT = { free: 0, atk: 1, roll: 2, air: 3, drink: 4, hurt: 5, fall: 6, down: 7, up: 8, rev: 9 }, LONG = Object.keys(SHORT);
@@ -92,7 +92,7 @@ export class Hero {
   dispose() { this.m.group.removeFromParent(); this.a.sk.mesh.skeleton?.dispose(); for (const w of [this.m.wR, this.m.wL, this.m.fl]) w?.traverse(o => o.geometry?.dispose()); this.cape.dispose(); for (const k of [0, 1]) { const t = this.g.fx.trails.get(this.id + k); if (t) { t.kill(); this.g.fx.trails.delete(this.id + k); } } }
 }
 /* ---------- KI-Gefaehrte: weicht angesagten Treffern aus, schlaegt in Luecken, heilt, hilft auf ---------- */
-const c0 = v => v.st === 'atk' && (v.atk === 'afk' || v.atk === 'stuetz') && v.t > .5 && v.t < 4.6; // Koeder: nicht anfassen
+const c0 = v => v.st === 'atk' && (v.atk === 'afk' || v.atk === 'stuetz' || v.atk === 'mittag') && v.t > .5 && v.t < 4.6; // Koeder: nicht anfassen
 export class Brain {
   constructor(h, skill = .8) { this.h = h; this.k = skill; this.side = Math.random() < .5 ? -1 : 1; this.t = 0; this.think = 0; this.re = {}; }
   input(dt, g) {
@@ -105,6 +105,12 @@ export class Brain {
       if (H.k === 'ring' && v.t > H.t[0]) { const [x, z] = g.spot(v, H), q = Math.hypot(h.pos.x - x, h.pos.z - z) - H.v * (v.t - H.t[0]); if (q > 0 && q < 2.4) press('jump', key); }
       if (H.k === 'flug' && v.t > H.t[0]) { const p = flugPos(v, H, v.t + .14), k = p.u < .5 ? 'a' : 'b'; if (Math.hypot(p.x - h.pos.x, p.z - h.pos.z) < 2.6 && press('roll', key + k)) { const s = this.side; go(-nz * s, nx * s); return I; } }
       if (H.k === 'wave' && v.t > H.t[0]) { const q = d - 3 - H.v * (v.t - H.t[0]); if (q > 0 && q < 2.8) { if (press('roll', key)) { go(nx, nz); return I; } } }
+      if (H.k === 'felder') for (const [j, w] of H.waves.entries()) if (v.t > w - .95 && v.t < w + .16) { const J = j + (H.j || 0), p = h.pos; if (!feld(p.x, p.z, v.seq, J)) { if (v.t > w - .5) return I; continue; } const u = p.x / FELD - Math.floor(p.x / FELD) - .5, o = p.z / FELD - Math.floor(p.z / FELD) - .5; if (Math.abs(u) > Math.abs(o)) go(Math.sign(u) || 1, 0, true); else go(0, Math.sign(o) || 1, true); if (v.t > w - .12) press('roll', key + J); return I; }
+      if (H.k === 'zeiger' && v.t > H.t[0] - .1 && v.t < H.t[1]) { const L = zeiger(v, H, c, v.t), M = zeiger(v, H, c, v.t + .05), a = Math.atan2(-dx, -dz); L.forEach((q, k) => { const om = wrap(M[k] - q) / .05; if (Math.abs(om) < .2) return; const T = wrap(a - q) / om; const e = .11 + Math.asin(Math.min(1, .95 / Math.max(d, 2))) / Math.abs(om); if (T > .05 && T < e) press('jump', key + k + Math.round((q - a) / 6.283)); }); }
+      if (H.k === 'papier' && v.t > H.t[0]) { const r = wandR(H, v.t), q = d - r; if (q > 0) { const a = Math.atan2(-dx, -dz), l = wrap(luecke(v, H) - a) * d; if (Math.abs(l) > 1.4 && Math.abs(l) < q / H.v * 6 + 2) { const s = Math.sign(l); go(-nz * s, nx * s, true); return I; } if (Math.abs(l) >= 2 && q < 2.6 && press('roll', key)) { go(nx, nz); return I; } } }
+      if (H.k === 'marke' && v.t > H.fest && v.t < H.t[1]) { const m = B.geo.marken?.find(m => Math.hypot(m.x - h.pos.x, m.z - h.pos.z) < H.r + .7); if (m) { const q = Math.atan2(h.pos.x - m.x || .1, h.pos.z - m.z || .1); go(Math.sin(q), Math.cos(q), true); if (H.t[0] - v.t < .12) press('roll', key); return I; } }
+      if (H.k === 'flieger' && v.t > H.t[0]) { for (const p of flieger(v, H, v.t + .1)) if (Math.hypot(p.x - h.pos.x, p.z - h.pos.z) < 2.1 && press('roll', key + p.i)) { go(-nz * this.side, nx * this.side); return I; } }
+      if (H.k === 'walze' && v.t > H.t[0]) { const [f, l] = lokal(v, h.pos), q = f - rollR(H, v.t); if (q > 0 && q < 2.9 && Math.abs(l) < H.L + 1) press('jump', key); }
       if (H.k === 'lines') for (const w of H.waves) if (v.t > w - .75 && v.t < w + .25) { const da = 6.283 / H.n, a = Math.atan2(-dx, -dz) - v.seq * 1.7 - (H.waves.indexOf(w) ? .5 * da : 0), o = ((a / da) % 1 + 1) % 1 - .5; const s = o > 0 ? -1 : 1; go(nz * s * (Math.abs(o) < .49 ? -1 : 0) * -1, -nx * s * -1 * (Math.abs(o) < .49 ? 1 : 0)); if (Math.abs(o) > .4) go(0, 0); return I; } }
     for (const m of g.fx.met) if (m.on && Math.hypot(m.x - h.pos.x, m.z - h.pos.z) < 3.4) { const q = Math.atan2(h.pos.x - m.x, h.pos.z - m.z); go(Math.sin(q), Math.cos(q), true); if (m.d - m.t < .18 && m.d - m.t > 0) press('roll', 'm' + m.i + m.d); return I; }
     if (h.hp < h.max * .45 && h.fl > 0 && !(h.nose > 0) && (d > 13 || !atk)) { if (h.st === 'free' && Math.random() < dt * 4) I.press.drink = true; go(-nx, -nz, false); return I; }

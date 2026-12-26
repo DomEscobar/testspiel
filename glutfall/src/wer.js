@@ -15,3 +15,5 @@ export const WER = {
     over: 'Baum gefällt', verloren: 'Auf dem Holzweg', rip: 'Der Förster ist informiert.', ach: { timber: 'finte', torkel: 'finte', flug: 'flug', nase: 'nase', counter: 'stuetze', doppelt: 'doppelt', leap: 'bombe', prost: 'saft' }, sieg: 'holz',
   },
 };
+// Vorlage fuer Bosse mit dem Stil „Amt“
+WER.amt = { ...WER.jens, ach: { storno: 'finte', counter: 'schlaf', prost: 'prost' }, tell: {} };

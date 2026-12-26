@@ -8,7 +8,6 @@ export const ATK = {
   thrust: { r: [9, 20], a: .5, w: 4, p: 1, cd: 5, tr: [1.04, 1.7], nx: ['sweepR', 'spin'] },
   stomp: { r: [0, 5.5], a: 3.2, w: 3, p: 1, cd: 5, tr: [.6, .8] },
   kick: { r: [2, 7.5], a: .7, w: 2.6, p: 1, cd: 6, tr: [.5, 2], nx: ['slam', 'sweepL', 'stomp'] },
-  fist: { r: [2, 8], a: 1.2, w: 2.2, p: 1, cd: 6, tr: [.84, 1.4], nx: ['sweepR', 'kick'] },
   spin: { r: [0, 11], a: 3.2, w: 1.7, p: 1, cd: 9, tr: [.6, .8], behind: 3 },
   leap: { r: [13, 40], a: .9, w: 5, p: 1, cd: 11, tr: [.85, 2] },
   wave: { r: [8, 30], a: .8, w: 4, p: 2, cd: 7, tr: [1.16, 1.5], nx: ['sweepL', 'leap'] },
