@@ -16,7 +16,10 @@ export class Hero {
   end(blend = .22) { this.set('free'); if (this.hop) { this.hop = null; this.pos.y = 0; } this.clip = null; this.cn = ''; this.a.play(null, { blend }); this.a.setMode(null); this.a.air = 0; this.m.fl.visible = false; this.a.ts = 1; }
   use(n) { this.sta -= n; this.regT = this.sta <= 0 ? 1.25 : .55; if (this.sta < -20) this.sta = -20; }
   /* I: mx,mz Weltrichtung, sprint, press{}, target {x,z}|null */
-  think(I) { for (const k of ['roll', 'jump', 'light', 'heavy', 'skill', 'drink']) if (I.press?.[k]) this.buf = { k, t: .38 }; }
+  think(I) { for (const k of ['roll', 'jump', 'light', 'heavy', 'skill', 'drink']) if (I.press?.[k]) this.buf = { k, t: .38 }; if (I.press?.kipp && this.buf) this.kippe(); }
+  // Touch: Der kurze Hieb wird beim Halten zum schweren, die Rolle beim Hochwischen zum Sprung. Was schon getroffen hat, laeuft zu Ende, das andere folgt dann
+  kippe() { const k = this.buf.k, c = this.clip; if (k === 'heavy' && this.st === 'atk' && !this.crit && c?.hit && !c.heavy && !c.skill && this.a.ct < c.hit[0] - .01) this.zurueck(c.st); else if (k === 'heavy') this.buf.t = .7; else if (k === 'jump' && this.st === 'roll' && this.t < .24) { this.zurueck(17); this.stats.roll--; this.a.roll = 0; this.vel.multiplyScalar(.3); } }
+  zurueck(n) { this.sta = Math.min(this.smax, this.sta + (n || 0)); this.end(.06); }
   tryAct(I, canc) {
     const b = this.buf; if (!b) return false; const C = this.C, mv = Math.hypot(I.mx, I.mz) > .2, tgt = I.target, faceT = () => { if (tgt) this.yaw = Math.atan2(tgt.x - this.pos.x, tgt.z - this.pos.z); else if (mv) this.yaw = Math.atan2(I.mx, I.mz); };
     if (b.k === 'roll') { if (this.sta <= 0) return this.nope(); this.buf = null; this.use(17); this.stats.roll++; this.rdir = mv ? Math.atan2(I.mx, I.mz) : this.yaw + Math.PI; this.back = !mv; this.yawT = mv ? this.rdir : this.yaw; if (this.st === 'fall' && Math.abs(wrap(this.rdir - this.yaw)) > 1.6) { this.back = true; this.yawT = this.rdir + Math.PI; } this.set('roll'); this.clip = null; this.a.play(null, { blend: .08 }); this.a.setMode('tuck'); this.a.roll = 0; this.m.fl.visible = false; this.g.audio.play('roll', { at: this.pos, v: .6, r: [.94, 1.08] }); this.g.fx.dust(this.pos.x, this.pos.z, 6, .2, 1.6, .17, .7); return true; }
