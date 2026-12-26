@@ -1,5 +1,5 @@
 // Alle Gegner: Angriffslisten, Bewegungen und Laufverhalten je Kennung. Ohne Browser lauffaehig.
-import { BOSS } from './clips.js'; import { ATK } from './atk.js'; import { MIF, MATK } from './mifuel.js'; import { AMT, AATK } from './amt.js';
+import { BOSS } from './clips.js'; import { ATK } from './atk.js'; import { MIF, MATK } from './mifuel.js'; import { AMT, AATK } from './amt.js'; import { hefte } from './zonen.js'; hefte('jens', BOSS); hefte('mifuel', MIF); hefte('amt', AMT);
 export { ATK };
 // Drei Kampfstile. ki: weit = ab hier laeuft er heran, eng = naeher will er nicht, seit = Umkreisen, v = Schritttempo, ruhe = Pause, kette = Lust auf Folgeangriffe
 export const VORLAGE = {
