@@ -16,7 +16,9 @@ function plane(geo, sk, bones, zuWelt) {
     for (let b = 0; b < N; b++) { const i = ix.indexOf(b); if (w[b] > 0 && (i < 0 || !nb[i])) i < 0 ? add(b, w[b] / sum) : auf(i, w[b] / sum); }
     for (const g of G) { const x = teil(g.k, g.e), y = teil(g.e, g.k), M = x + y; if (M <= 0) continue; const f = x / M * (g.g + 1), i = Math.min(g.g, f | 0), an = (j, q) => j === 0 ? auf(g.e, q) : j > g.g ? auf(g.k, q) : add(g.J + j - 1, q); an(i, M * (1 - f + i)); an(i + 1, M * (f - i)); }
     const L = [...m].sort((a, b) => b[1] - a[1]); let s = 0; for (const [, x] of L.slice(0, 4)) s += x; weg = Math.max(weg, 1 - s); L.slice(0, 4).forEach(([i, x], c) => { I[v * 4 + c] = i; W[v * 4 + c] = x / s; }); }
-  return { G, I: new THREE.BufferAttribute(I, 4), W: new THREE.BufferAttribute(W, 4), zahl: id - N, weg };
+  // Rumpf und Kopf vermessen (halbe Breite, Tiefe nach vorn), Einheit Koerpergroesse 1,8
+  const mass = (kn, u, o) => { const X = [], Z = []; for (let v = 0; v < n; v += 3) { let x = 0; for (let c = 0; c < 4; c++) if (kn.includes(SI.getComponent(v, c))) x += SW.getComponent(v, c); if (x < .55) continue; p.fromBufferAttribute(P, v).applyMatrix4(zuWelt).sub(sk.rp[3]).divideScalar(sk.sc); if (p.y > u && p.y < o) { X.push(Math.abs(p.x)); Z.push(p.z); } } const q = L => L.sort((a, b) => a - b)[L.length * .97 | 0]; return X.length > 20 ? [q(X), q(Z)] : null; }, kl = (x, a, b) => Math.max(a, Math.min(b, x)), R = mass([0, 1, 2, 3].map(i => ix[i]), -.35, .12) ?? [.23, .2], K = mass([4, 5].map(i => ix[i]), .25, .6) ?? [.14, .16], rumpf = { b: kl(R[0], .14, .36), v: kl(R[1], .1, .4), kb: kl(K[0], .08, .24), kv: kl(K[1], .08, .3) };
+  return { G, rumpf, I: new THREE.BufferAttribute(I, 4), W: new THREE.BufferAttribute(W, 4), zahl: id - N, weg };
 }
 export class Haut {
   constructor(sk) {

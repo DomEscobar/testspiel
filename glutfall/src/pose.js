@@ -4,6 +4,7 @@ const V = THREE.Vector3, Q = THREE.Quaternion, D2R = Math.PI / 180;
 // Drehanteil von q um die Achse a, in (-pi, pi]
 export const verdreht = (q, a) => { const s = q.x * a.x + q.y * a.y + q.z * a.z, w = q.w; return s || w ? 2 * Math.atan2(w < 0 ? -s : s, Math.abs(w)) : 0; };
 /* Neutrale Lage eines Glieds: von der Ruherichtung a ueber die Mittelrichtung m zur jetzigen Richtung. m liegt mitten im Bewegungsraum, damit die Gegenrichtung (dort kippt jede Messung) nie erreicht wird */
+const RUMPF = { b: .23, v: .2, kb: .13, kv: .16 };
 export const MITTE = { 7: new V(.8, .1, .6).normalize(), 11: new V(-.8, .1, .6).normalize(), 14: new V(.1, -.7, .7).normalize(), 18: new V(-.1, -.7, .7).normalize() }, _nd = new V(), _nq = new Q();
 export const neutral = (rel, a, m, out) => { _nd.copy(a).applyQuaternion(rel); return m ? out.setFromUnitVectors(m, _nd).multiply(_nq.setFromUnitVectors(a, m)) : out.setFromUnitVectors(a, _nd); };
 export const BONES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
@@ -82,11 +83,11 @@ export class Skel {
     const qa = frame(new Q(), el, pp).multiply(L.fa), qb = frame(new Q(), fd, pp).multiply(L.fb); if (w < 1) { this.D[L.a].slerp(qa, w); this.D[L.b].slerp(qb, w); } else { this.D[L.a].copy(qa); this.D[L.b].copy(qb); }
     this.P[L.b].copy(this.off[L.b]).applyQuaternion(this.D[L.a]).add(A); this.P[L.c].copy(this.off[L.c]).applyQuaternion(this.D[L.b]).add(this.P[L.b]); return fd;
   }
-  // Linke Hand bleibt im Bereich, den ein Arm um die Schulter herum erreicht: seitlich nach hinten oder vor Brust und Gesicht vorbei, nie durch den Rumpf. Masse im Brustraum, Einheit Koerpergroesse 1,8
+  // Linke Hand bleibt im Bereich, den ein Arm um die Schulter herum erreicht: seitlich nach hinten oder vor Brust und Gesicht vorbei, nie durch den Rumpf. Rumpfmasse kommen aus dem Modell
   vorbei(T, s) {
     const iq = new Q().copy(this.D[3]).invert(), q = T.clone().sub(this.P[3]).applyQuaternion(iq).divideScalar(this.sc), h = _v3.copy(this.P[s > 0 ? 7 : 11]).sub(this.P[3]).applyQuaternion(iq).divideScalar(this.sc), Z = this.vb ??= { a: null, o: new V() }, st = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, n = q.clone();
     const x = (q.x - h.x) * s, z = q.z - h.z, r = Math.hypot(x, z), M = .55, G = 1.5, P = Math.PI; let a = Math.atan2(x, z); if (Z.a !== null) a += 2 * P * Math.round((Z.a - a) / (2 * P)); while (a > M + P + .7) a -= 2 * P; while (a < M - P - .7) a += 2 * P; Z.a = a; const b = Math.max(M - G, Math.min(M + G, a)), w = st(.62, .34, q.y); n.x += (h.x + Math.sin(b) * r * s - q.x) * w; n.z += (h.z + Math.cos(b) * r - q.z) * w;
-    const k = st(.36, .14, n.y), H = .15 + .1 * k; n.z += st(H + .08, H - .05, n.x * s) * st(.74, .56, n.y) * Math.max(0, .23 + .08 * k - n.z); n.sub(q); if (this.dt) Z.o.lerp(n, 1 - Math.exp(-this.dt * 13)); else Z.o.copy(n); T.add(n.copy(Z.o).multiplyScalar(this.sc).applyQuaternion(this.D[3]));
+    const m = this.haut?.plan.rumpf ?? RUMPF, k = st(.36, .14, n.y), H = m.kb + .02 + (m.b - m.kb) * k, F = m.kv + .07 + (m.v + .04 - m.kv) * k; n.z += st(H + .08, H - .05, n.x * s) * st(.74, .56, n.y) * Math.max(0, F - n.z); n.sub(q); if (this.dt) Z.o.lerp(n, 1 - Math.exp(-this.dt * 13)); else Z.o.copy(n); T.add(n.copy(Z.o).multiplyScalar(this.sc).applyQuaternion(this.D[3]));
   }
   // Ellbogen um die Achse Schulter-Hand schwenken, bis Oberarm und Handgelenk im menschlichen Drehbereich liegen. Hand und Waffe bleiben, wo sie sind
   stelle(k, si, s, T, b, pole, dir, w) {
