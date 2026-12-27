@@ -62,3 +62,19 @@ Ego-Thriller nach einem wahren Fall, 20 bis 30 Minuten, ein Spieler, Browser, ab
 
 **Offen:** Warum sie es tat. Das Spiel gibt darauf keine Antwort, weil es keine gesicherte gibt.
 Die Quellen widersprechen sich auch, ob der Hauskauf 1821 oder 1825 war; das Spiel nennt deshalb kein Jahr.
+
+## Fremde Kritik, Runde 1
+
+Ein unabhängiger Prüfer hat die erste Fassung gespielt, ohne die Absichten dahinter zu kennen. Was daraus Regel wurde:
+
+- **Beweise tragen ihren Inhalt selbst.** Wer ein Papier in der Hand hält, kann es lesen (`papiere.js`). Stimme und Untertitel deuten nur.
+- **Was man notieren soll, muss man sehen.** Bei jedem Versuch fährt die Kamera auf 25 cm heran.
+- **Nichts vorsagen.** Kindt nennt keine Ergebnisse, Karten verraten nichts, Tastenhinweise nennen die Handlung und nicht die Lösung.
+- **Ausschließen reicht nicht.** Erst die Gegenprobe mit bekanntem Arsenik macht aus der Vermutung Wissen.
+- **Antworten sind Absicht.** 0,6 Sekunden Sperre, keine Vorauswahl, bei Wissensfragen gemischte Reihenfolge.
+- **Die Pause ist eine eigene Ebene.** Sie ersetzt nie, was darunter offen ist, und Gesprochenes geht danach an derselben Stelle weiter.
+- **Jedes Kapitel beginnt wie beim ersten Mal.** `merkeAnfang` und `zumAnfang` in `logik.js`.
+- **Gesichter bleiben frei:** kein Zielpunkt, keine Flamme und kaum Krankheitseffekt davor, mindestens 1,15 m Abstand.
+- **Wer nichts hört, liest mit:** Auch Geräusche, die die Handlung tragen, stehen in Klammern im Bild.
+
+Geprüft wird das mit `test/bedienung.mjs` (echte Tasten und Finger) und `test/durchlauf.mjs` (ganze Kapitel).

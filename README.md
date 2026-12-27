@@ -129,6 +129,6 @@ Drittes Spiel im selben Repo, eigenständig im Ordner `zuckerweiss/`: ein Ego-Th
 - Steuerung: WASD und Maus, E oder Klick benutzen, Leertaste überspringt Gesprochenes, J Notizheft, H erinnert ans Vorhaben. Auf dem Handy links laufen, rechts umsehen.
 - Gestaltungsregeln, Fachbegriffe und was belegt, nachgestellt oder erfunden ist: `zuckerweiss/GESTALTUNG.md`
 - Aufbau: `src/kapitel1.js` bis `kapitel6.js` sind das Drehbuch, `regie.js` die Bausteine dafür, `welt.js` Haus und Licht, `figur.js` die Figuren, `logik.js` die Regeln ohne Bild, `text.js` alle Worte
-- Durchspielen lassen: `node zuckerweiss/test/durchlauf.mjs <0-5> <bilderordner>` spielt ein Kapitel in Chromium und prüft Erreichbarkeit und Fehler (braucht Playwright und den laufenden Entwicklungsserver)
+- Durchspielen lassen: `node zuckerweiss/test/durchlauf.mjs <0-5> <bilderordner>` spielt ein Kapitel in Chromium und prüft Erreichbarkeit und Fehler (braucht Playwright und den laufenden Entwicklungsserver); `node zuckerweiss/test/bedienung.mjs <bilderordner>` prüft Pause, Antworten, Notizheft und schmale Bildschirme mit echten Eingaben
 - `tools/` baut alles neu: `holen.py` (Vorlagen), `haus.py` (Haus und Lichtkarten in Blender), `figuren.py` (Menschen), `licht.py`, `packen.mjs`, `stimmen.py`, `probesatz.py`, `klang.py`
 - Herkunft und Lizenzen: `zuckerweiss/LIZENZEN.md`
