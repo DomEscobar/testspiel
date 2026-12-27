@@ -7,11 +7,15 @@ export const KAPITEL = [
   { titel: 'Der Geburtstag', datum: 'Donnerstag, 6. März 1828', ort: 'Bremen, Pelzerstraße 37. Abend.', zeit: 'nacht' },
   { titel: 'Fünfzehn', datum: '', ort: '', zeit: 'nacht' },
 ];
-export const neuerStand = () => ({ v: 1, k: 0, offen: 0, argwohn: 0, karten: [], spuren: [], tabelle: {}, erinnert: null, ertappt: false, fehler: 0 });
-export function pruefeStand(s) {
+export const neuerStand = () => ({ v: 1, k: 0, offen: 0, argwohn: 0, karten: [], spuren: [], tabelle: {}, erinnert: null, ertappt: false, fehler: 0, ab: {}, fertig: false, geschafft: false });
+// Stand zu Beginn jedes Kapitels: Wer ein Kapitel noch einmal spielt, beginnt es so wie beim ersten Mal
+const JE = ['argwohn', 'spuren', 'tabelle', 'erinnert', 'ertappt', 'fehler'], kopie = o => JSON.parse(JSON.stringify(Object.fromEntries(JE.map(k => [k, o[k]]))));
+export const merkeAnfang = (s, k) => { (s.ab ??= {})[k] = kopie(s); };
+export const zumAnfang = (s, k) => Object.assign(s, kopie(s.ab?.[k] || neuerStand()));
+export function pruefeStand(s, tief = true) {
   const n = neuerStand(); if (!s || typeof s !== 'object' || s.v !== 1) return n;
   const zahl = (x, a, b, d) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d, liste = x => Array.isArray(x) ? [...new Set(x.filter(y => typeof y === 'string'))].slice(0, 40) : [];
-  return { ...n, k: zahl(Math.floor(s.k), 0, 5, 0), offen: zahl(Math.floor(s.offen), 0, 5, 0), argwohn: zahl(s.argwohn, 0, 6, 0), karten: liste(s.karten), spuren: liste(s.spuren), tabelle: s.tabelle && typeof s.tabelle === 'object' && !Array.isArray(s.tabelle) ? Object.fromEntries(Object.entries(s.tabelle).filter(([k]) => { const [p, v] = k.split('.'); return ERGEBNIS[p]?.[v]; }).map(([k]) => [k, true])) : {}, erinnert: typeof s.erinnert === 'number' ? s.erinnert : null, ertappt: !!s.ertappt, fehler: zahl(s.fehler, 0, 99, 0) };
+  return { ...n, k: zahl(Math.floor(s.k), 0, 5, 0), offen: zahl(Math.floor(s.offen), 0, 5, 0), argwohn: zahl(s.argwohn, 0, 6, 0), karten: liste(s.karten), spuren: liste(s.spuren), tabelle: s.tabelle && typeof s.tabelle === 'object' && !Array.isArray(s.tabelle) ? Object.fromEntries(Object.entries(s.tabelle).filter(([k]) => { const [p, v] = k.split('.'); return ERGEBNIS[p]?.[v]; }).map(([k]) => [k, true])) : {}, erinnert: typeof s.erinnert === 'number' ? s.erinnert : null, ertappt: !!s.ertappt, fehler: zahl(s.fehler, 0, 99, 0), fertig: !!s.fertig, geschafft: !!s.geschafft, ab: tief && s.ab && typeof s.ab === 'object' ? Object.fromEntries(Object.entries(s.ab).filter(([k, v]) => /^[0-5]$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, kopie(pruefeStand({ ...v, v: 1 }, false))])) : {} };
 }
 
 // Kapitel 3: Je misstrauischer Gesche ist, desto frueher kommt sie zurueck. Nie unter das Machbare.
@@ -33,7 +37,7 @@ export const SCHLUSS = [
   { t: 'Es ist Fett.', ok: false, w: 'Fett schwimmt und schmilzt. Ihr Fund sinkt und schmilzt nicht.' },
   { t: 'Es ist Zucker.', ok: false, w: 'Zucker löst sich im Wasser und wird über der Flamme braun. Ihr Fund tut beides nicht.' },
   { t: 'Es ist Mehl.', ok: false, w: 'Mehl verkohlt schwarz. Ihr Fund wird zu weißem Rauch.' },
-  { t: 'Nichts davon passt. Der Knoblauchgeruch verrät es: Arsenik.', ok: true, w: '' },
+  { t: 'Es ist keiner der drei Stoffe.', ok: true, w: '' },
 ];
 
 // Kapitel 5: Beweis, Hinweis, Geruecht

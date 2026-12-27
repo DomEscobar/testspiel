@@ -4,7 +4,7 @@ export class Ton {
   constructor() { this.puf = new Map(); this.loops = {}; this.laut = { stimme: 1, rest: 1 }; this.hoer = [0, 1.6, 0, 0, 0, -1]; }
   start() {
     if (this.c) { this.c.resume?.(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    try { const c = this.c = new C(); this.aus = c.createDynamicsCompressor(); this.aus.threshold.value = -14; this.aus.ratio.value = 3; this.aus.connect(c.destination); this.rest = c.createGain(); this.rest.connect(this.aus); this.duck = c.createGain(); this.duck.connect(this.rest); this.st = c.createGain(); this.st.gain.value = 1.15; this.st.connect(this.aus); this.ana = c.createAnalyser(); this.ana.fftSize = 1024; this.ana.smoothingTimeConstant = .3; this.sp = new Uint8Array(512); c.resume?.(); } catch { this.c = null; }
+    try { const c = this.c = new C(); this.aus = c.createDynamicsCompressor(); this.aus.threshold.value = -14; this.aus.ratio.value = 3; this.haupt = c.createGain(); this.haupt.gain.value = this.pegel ?? 1; this.aus.connect(this.haupt); this.haupt.connect(c.destination); this.rest = c.createGain(); this.rest.connect(this.aus); this.duck = c.createGain(); this.duck.connect(this.rest); this.st = c.createGain(); this.st.gain.value = 1.15; this.st.connect(this.aus); this.ana = c.createAnalyser(); this.ana.fftSize = 1024; this.ana.smoothingTimeConstant = .3; this.sp = new Uint8Array(512); c.resume?.(); } catch { this.c = null; }
   }
   lade(n) { if (!this.puf.has(n)) this.puf.set(n, fetch(`./snd/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => this.c ? this.c.decodeAudioData(b) : null).catch(() => null)); return this.puf.get(n); }
   vor(...n) { if (this.c) n.flat().forEach(x => this.lade(x)); }
@@ -20,9 +20,10 @@ export class Ton {
     const len = Math.max(1.3, .5 + text.length * .062); this.haltSt = false; if (!this.c) { await this.halt(len / tempo); return; } const b = await Promise.race([this.lade('v_' + id), warte(4)]); if (!b) { await this.halt(len / tempo); return; }
     const c = this.c, s = c.createBufferSource(); s.buffer = b; this.rede = s; s.connect(this.ana); if (pos) { const p = this.raum(pos, 1.6, .7); s.connect(p); p.connect(this.st); } else s.connect(this.st); this.duck.gain.setTargetAtTime(.45, c.currentTime, .15); s.start(); await this.halt(b.duration / tempo); try { s.stop(); } catch { } this.rede = null; this.duck.gain.setTargetAtTime(1, c.currentTime, .5);
   }
-  async halt(s) { const e = performance.now() + s * 1000; while (performance.now() < e && !this.haltSt) await warte(.05); }
+  // Zaehlt nur, solange nicht pausiert ist: Der Satz geht danach weiter, wo er stand
+  async halt(s) { while (s > 0 && !this.haltSt) { const a = performance.now(); await warte(.05); if (!this.steht) s -= (performance.now() - a) / 1000; } }
   weiter() { this.haltSt = true; }
   mund() { if (!this.rede || !this.ana) return [0, 0, 0]; this.ana.getByteFrequencyData(this.sp); const m = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += this.sp[i]; return s / (b - a) / 255; }; const t = m(3, 14), mi = m(14, 45), h = m(60, 160); return [Math.max(0, t * .75 + mi * .7 - .38) * 1.5, Math.max(0, h - .12) * 2, Math.max(0, t - mi * 1.15) * 1.1]; }
-  stumm(an) { if (this.c) this.aus.gain, this.rest.gain.setTargetAtTime(an ? 0 : 1, this.c.currentTime, .1), this.st.gain.setTargetAtTime(an ? 0 : 1.15, this.c.currentTime, .1); }
-  pause(an) { if (this.c) an ? this.c.suspend() : this.c.resume(); }
+  pegeln(v) { this.pegel = v; this.haupt?.gain.setTargetAtTime(v, this.c.currentTime, .05); }
+  pause(an) { this.steht = an; if (this.c) an ? this.c.suspend() : this.c.resume(); }
 }

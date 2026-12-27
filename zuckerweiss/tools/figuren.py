@@ -91,7 +91,7 @@ im = Image.fromarray((np.clip(A, 0, 1) * 255).astype('uint8')); im.save(f'{OUT}/
 mat('haut', f'{OUT}/ftex/{WER}_haut.jpg', r=.50, normal=f'{OUT}/ftex/{WER}_hautn.jpg', ns=.8)
 ab = glob.glob(f'{MH}/eyes/materials/{FIG["auge"]}*.png'); mat('auge', bildfarbe(ab[0], 'auge', (.92, .88, .84), 512), r=.08)
 wb = glob.glob(f'{MH}/eyelashes/eyelashes02/*.png'); mat('wimper', bildfarbe(wb[0], 'wimper', (.2, .15, .12), 256), alpha=True, r=.9); bb = glob.glob(f'{MH}/eyebrows/eyebrow00{1 if FIG["frau"] else 5}/*.png'); mat('braue', bildfarbe(bb[0], 'braue', (.62, .5, .42) if WER != 'kindt' else (1.6, 1.55, 1.5), 256), alpha=True, r=.9)
-zb = [q for q in glob.glob(f'{MH}/teeth/teeth_base/*.png')]; mat('zahn', bildfarbe(zb[0], 'zahn', (.95, .86, .72), 256), r=.35) if zb else mat('zahn', farbe=(.6, .52, .4), r=.35)
+zb = [q for q in glob.glob(f'{MH}/teeth/teeth_base/*.png')]; mat('zahn', bildfarbe(zb[0], 'zahn', (1.35, 1.24, 1.06), 256), r=.45) if zb else mat('zahn', farbe=(.6, .52, .4), r=.35)
 if haar: hb = [q for q in glob.glob(f'{MH}/hair/{FIG["haar"]}/*.png') if 'diff' in q] or glob.glob(f'{MH}/hair/{FIG["haar"]}/*.png'); mat('haar', bildfarbe(hb[0], 'haar', np.array(FIG['haarton']) * 1.6, 1024), alpha=True, r=.6)
 def stoff(name, tex, ton, r=.8, st=1.): mat(name, bildfarbe(grau(f'{PH}/t/{tex}_d.jpg', name + 'g'), name, ton, 512), r=r, normal=f'{PH}/t/{tex}_n.jpg', ns=st)
 def haartex():
@@ -292,6 +292,13 @@ else:
             for i in range(nu): a = a0 + (a1 - a0) * i / (nu if a1 - a0 > 6.28 else nu - 1); r = np.interp(a % (2 * math.pi), np.linspace(0, 2 * math.pi, 65), hr + [hr[0]]) + dr; P.append((hz[0] + math.sin(a) * r, hz[1] - math.cos(a) * r, z + dz - .028 * math.cos(a) + .01)); U.append((a, j * .15))
         return netz(name, P, gitter(nu, len(pr), a1 - a0 > 6.28), M, U)
     hals('binde', 'binde', halsz + .005, ((-.03, .010), (-.016, .014), (-.006, .008), (.004, .014), (.013, .008), (.022, .012), (.030, .007), (.033, .001))); hals('kragen', 'rock', halsz - .012, ((-.030, .040), (.0, .030), (.034, .024), (.062, .028), (.060, .034), (.030, .042), (-.012, .058)), 60, .62, 2 * math.pi - .62)
+    # Halsbinde: Knoten, zwei Schlaufen, zwei kurze Enden
+    kv = hz[1] - hr[0] - .021
+    for kx, kz, dy, rx, ry, rz, nei in ((0, .010, -.006, .013, .010, .013, 0), (.030, .008, 0, .027, .009, .015, -.25), (-.030, .008, 0, .027, .009, .015, .25), (.014, -.024, .002, .012, .005, .032, .28), (-.014, -.024, .002, .012, .005, .032, -.28)):
+        P = []; U = []; nu, nv = 20, 12
+        for j in range(nv + 1):
+            for i in range(nu): a = 2 * math.pi * i / nu; b = math.pi * j / nv; x, y, z = rx * math.sin(b) * math.cos(a), ry * math.sin(b) * math.sin(a) * (1 + .25 * math.sin(5 * a)), rz * math.cos(b); P.append((hz[0] + kx + x * math.cos(nei) - z * math.sin(nei), kv + dy + y, halsz - .014 + kz + x * math.sin(nei) + z * math.cos(nei))); U.append((a, b * .15))
+        netz('binde', P, gitter(nu, nv + 1), 'binde', U)
     v = strahl(hz + np.array([0, -.4, .0]), np.array([0, 1, 0])); P = []; U = []
     for s in (-1, 1):
         n0 = len(P)
@@ -353,7 +360,7 @@ def clip(name, f, bilder=(1,)):
 def falten(n=1):
     for s, k in (('l', 1), ('r', -1)): ziele('upperarm_' + s, (k * .16, -.06, -1)); ziele('lowerarm_' + s, (-k * .74, -.80, .02 if s == 'l' else .12)); hand(s, (-k * 1, -.30, -.12), (0, -.35, 1)); finger(s, 26)
 def kerze(n=1):
-    falten(); ziele('upperarm_r', (-.16, -.30, -1)); ziele('lowerarm_r', (.18, -1, .34)); hand('r', (.45, -1, .10), (.15, 0, 1)); finger('r', 52)
+    falten(); ziele('upperarm_r', (-.42, -.26, -1)); ziele('lowerarm_r', (-.30, -1, .26)); hand('r', (.05, -1, .10), (.15, 0, 1)); finger('r', 52)   # Kerze seitlich, das Gesicht bleibt frei
 def lieg(n=1):   # Arme liegen unter der Decke
     for s, k in (('l', 1), ('r', -1)): ziele('upperarm_' + s, (k * .14, -.02, -1)); ziele('lowerarm_' + s, (k * .03, -.10, -1)); hand(s, (k * .02, -.05, -1), (0, -1, 0)); finger(s, 18)
 def steh(n=1):
