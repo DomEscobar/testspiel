@@ -1,0 +1,12 @@
+// Modelle webtauglich machen: Texturen als WebP, Attribute quantisiert. Aufruf: node packen.mjs <blender-ausgabe> <ziel> [name ...]
+import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { Logger } from '@gltf-transform/core'; import { dedup, prune, quantize, textureCompress, weld } from '@gltf-transform/functions'; import sharp from 'sharp'; import fs from 'node:fs';
+const [, , S, Z, ...nur] = process.argv, io = new NodeIO().registerExtensions(ALL_EXTENSIONS); fs.mkdirSync(Z, { recursive: true });
+const GROSS = /^(dielenbrett|fliesen|kuechenboden|kalk|putz|decke|balken|holz|mahagoni|blauholz|weissholz|ziegel|kachel|tapete|teppich|speckbild|GothicBed|GothicCabinet|GothicCommode|vintage_grandfather|round_wooden_table_01|WoodenTable|painted_wooden_cabinet|fancy_picture|haut|kleid$|spitze|haar|topf|eti_)/;
+const KLEIN = /^(yellow_onion|wooden_spoon|round_spect|book_ency|wooden_bowl|brass|fish|magnif|wicker|zahn|wimper|braue)/;
+for (const n of ['haus', 'dinge', 'gesche', 'luce', 'kindt', 'droste']) {
+  if (nur.length && !nur.includes(n) || !fs.existsSync(`${S}/${n}.glb`)) continue;
+  const d = await io.read(`${S}/${n}.glb`); d.setLogger(new Logger(Logger.Verbosity.ERROR)); const fig = !/haus|dinge/.test(n); await d.transform(dedup(), prune({ keepAttributes: true }), weld());
+  const gr = new Map(); for (const m of d.getRoot().listMaterials()) { const k = GROSS.test(m.getName()) ? 1024 : KLEIN.test(m.getName()) ? 256 : 512; const s = (t, f, q) => { if (t) gr.set(t, [Math.max(gr.get(t)?.[0] || 0, Math.max(128, k * f)), q]); }; s(m.getBaseColorTexture(), m.getName() === 'haut' ? 2 : 1, 84); s(m.getNormalTexture(), m.getName() === 'haut' ? 1 : k === 1024 && !fig ? 1 : .5, 84); s(m.getMetallicRoughnessTexture(), .5, 72); s(m.getOcclusionTexture(), .5, 72); }
+  await Promise.all([...gr].map(async ([t, [g, q]]) => { const a = await sharp(t.getImage()).resize(g, g, { fit: 'inside', withoutEnlargement: true }).webp({ quality: q, effort: 5 }).toBuffer(); t.setImage(new Uint8Array(a)).setMimeType('image/webp'); }));
+  await d.transform(quantize({ quantizePosition: fig ? 14 : 16, quantizeNormal: 10, quantizeTexcoord: 14, quantizeWeight: 8, ...(n === 'dinge' ? { pattern: /^(NORMAL|TEXCOORD)/ } : {}) })); /* Dinge behalten ihren Drehpunkt */ d.createExtension((await import('@gltf-transform/extensions')).EXTTextureWebP).setRequired(true); await io.write(`${Z}/${n}.glb`, d); console.log(n, (fs.statSync(`${Z}/${n}.glb`).size / 1048576).toFixed(1) + ' MB', gr.size, 'Texturen');
+}

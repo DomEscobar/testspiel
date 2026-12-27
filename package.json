@@ -7,9 +7,10 @@
   "scripts": {
     "dev": "vite",
     "dev:glutfall": "vite -c glutfall/vite.config.js",
-    "build": "vite build && vite build -c glutfall/vite.config.js",
+    "dev:zuckerweiss": "vite -c zuckerweiss/vite.config.js",
+    "build": "vite build && vite build -c glutfall/vite.config.js && vite build -c zuckerweiss/vite.config.js",
     "start": "node server.mjs",
-    "test": "node --test test/sim.test.mjs glutfall/test/*.test.mjs server/test/*.test.mjs",
+    "test": "node --test test/sim.test.mjs glutfall/test/*.test.mjs zuckerweiss/test/*.test.mjs server/test/*.test.mjs",
     "schmiede:test": "TESTMODUS=1 node server.mjs"
   },
   "dependencies": {

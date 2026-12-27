@@ -118,3 +118,17 @@ Ablauf: Prüfung und Entwurf → Bild → Kauf → Körper, Skelett, Waffe, Stim
 **Punkte und Bestenliste.** Jeder Boss hat ein Duell (seine Siege gegen die der Spieler) und eine Bestenliste, beides ohne Schlüssel und auch bei geschlossener Schmiede. Die Regeln stehen in `glutfall/src/punkte.js`, Spiel und Server rechnen mit derselben Datei. Jeder Kampf holt sich beim Start einen Schein vom Server, der einmal gilt: Der Server rechnet die Punkte selbst aus und lehnt Zeiten ab, die noch nicht vergangen sein können. Wer sein Spiel verändert, kann trotzdem bessere Rohwerte melden, für Preise taugt die Liste also nicht. Gespeichert wird unter `DATEN` (`punkte/<boss>.json`, bei eigenen Bossen im Ordner des Bosses), dabei nur der frei gewählte Name und das Ergebnis; das gehört in die Datenschutzerklärung. Ansehen: `node server/pruefen.mjs punkte jens`, eine Zeile streichen: `node server/pruefen.mjs punkte jens 3`. Ohne Server zeigt das Spiel nur die eigenen Kämpfe auf dem Gerät.
 
 Von Hand, ohne Kasse: `node tools/schmiede.mjs` oder in Claude Code der Skill `boss-schmieden`. Code: `server/ablauf.mjs` (Schritte), `server/anbieter.mjs` (Dienste), `server/schmiede.mjs` (Schnittstelle), `glutfall/src/schmiede.js`, `halle.js` und `tafel.js` (Oberfläche).
+
+---
+
+# Zuckerweiss – Bremen, 1828
+
+Drittes Spiel im selben Repo, eigenständig im Ordner `zuckerweiss/`: ein Ego-Thriller nach dem wahren Fall der Gesche Gottfried, für einen Spieler, 25 bis 35 Minuten, ab etwa 12 Jahren. Man ist der kranke Rademacher Rumpff und überführt die Frau, die ihn pflegt. Nach dem Build liegt es unter `/zuckerweiss/`.
+
+- Entwickeln: `npm run dev:zuckerweiss` (Port 5299)
+- Steuerung: WASD und Maus, E oder Klick benutzen, Leertaste überspringt Gesprochenes, J Notizheft, H erinnert ans Vorhaben. Auf dem Handy links laufen, rechts umsehen.
+- Gestaltungsregeln, Fachbegriffe und was belegt, nachgestellt oder erfunden ist: `zuckerweiss/GESTALTUNG.md`
+- Aufbau: `src/kapitel1.js` bis `kapitel6.js` sind das Drehbuch, `regie.js` die Bausteine dafür, `welt.js` Haus und Licht, `figur.js` die Figuren, `logik.js` die Regeln ohne Bild, `text.js` alle Worte
+- Durchspielen lassen: `node zuckerweiss/test/durchlauf.mjs <0-5> <bilderordner>` spielt ein Kapitel in Chromium und prüft Erreichbarkeit und Fehler (braucht Playwright und den laufenden Entwicklungsserver)
+- `tools/` baut alles neu: `holen.py` (Vorlagen), `haus.py` (Haus und Lichtkarten in Blender), `figuren.py` (Menschen), `licht.py`, `packen.mjs`, `stimmen.py`, `probesatz.py`, `klang.py`
+- Herkunft und Lizenzen: `zuckerweiss/LIZENZEN.md`
