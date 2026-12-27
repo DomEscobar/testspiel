@@ -1,4 +1,5 @@
 @font-face { font-family: Fell; src: url(./fonts/fell.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Feder; src: url(./fonts/feder.woff2) format('woff2'); font-display: swap; }
 :root { --papier: #e6d9bd; --tinte: #241a12; --glut: #e0a45a; --rauch: #0b0806; --leise: #b7a88b; }
 * { box-sizing: border-box; margin: 0; } html, body { height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
 body { font: 400 18px/1.45 'Alegreya Sans', 'Gill Sans', sans-serif; color: var(--papier); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
