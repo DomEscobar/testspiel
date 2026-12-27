@@ -32,7 +32,7 @@ export class UI {
   pauseZeig(html) { this.pausen.innerHTML = html; this.pausen.hidden = false; return this.pausen; }
   pauseWeg() { this.pausen.hidden = true; this.pausen.innerHTML = ''; }
   // Steuerung in einem Satz, bis man sich bewegt und umgesehen hat
-  zeigHilfe(touch) { this.hilfe.innerHTML = touch ? '<span>Links wischen: <b>laufen</b></span><span>Rechts wischen: <b>umsehen</b></span><span>Knopf unten rechts: <b>benutzen</b></span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen</span><span>Maus: umsehen</span><span><kbd>E</kbd> benutzen</span><span><kbd>H</kbd> Was wollte ich?</span>'; this.hilfe.hidden = false; }
+  zeigHilfe(touch) { this.hilfe.innerHTML = touch ? '<span>Linke Bildhälfte: <b>laufen</b></span><span>Rechte Bildhälfte: <b>umsehen</b></span><span>Knopf unten rechts: <b>benutzen</b></span>' : '<span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen</span><span>Maus: umsehen</span><span><kbd>E</kbd> benutzen</span><span><kbd>H</kbd> Was wollte ich?</span>'; this.hilfe.hidden = false; }
   hilfeWeg() { this.hilfe.hidden = true; }
 }
 export { NAME };

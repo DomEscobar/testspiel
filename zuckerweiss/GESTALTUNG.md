@@ -78,3 +78,11 @@ Ein unabhängiger Prüfer hat die erste Fassung gespielt, ohne die Absichten dah
 - **Wer nichts hört, liest mit:** Auch Geräusche, die die Handlung tragen, stehen in Klammern im Bild.
 
 Geprüft wird das mit `test/bedienung.mjs` (echte Tasten und Finger) und `test/durchlauf.mjs` (ganze Kapitel).
+
+### Runde 2
+
+Derselbe Prüfer, neue Fassung: Didaktik 8, Atmosphäre, Spannung, Verständlichkeit und Barrierefreiheit 7, Oberfläche 6, Interaktion 5, Mobil 3 von 10. Die 3 kam von einem Knopf, der am Handy außerhalb des Bildes lag; er ist behoben, die Noten wurden danach nicht neu vergeben. Neue Regeln daraus:
+
+- **Jeder Knopf, den man braucht, wird auf drei Bildschirmgrößen angetippt**, nicht nur gesucht (`test/bedienung.mjs`).
+- **Die Probe bleibt sichtbar, bis das Ergebnis gelesen ist.**
+- **Im Blickkontakt weicht der Krankheitseffekt.**
